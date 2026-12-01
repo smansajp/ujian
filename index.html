@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <title>Portal Ujian - SMAN 1 Banda Aceh</title>
+    <title>Portal Ujian CBT - SMAN 1 Banda Aceh</title>
     <!-- Tailwind CSS untuk tata letak modern -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -107,11 +107,11 @@
                      alt="Logo Sekolah" 
                      class="h-16 md:h-20 mx-auto mb-2.5 drop-shadow-md rounded-lg object-contain" 
                      onerror="this.style.display='none'">
-                <h1 class="text-xl md:text-3xl font-extrabold text-blue-900 tracking-tight">Portal Ujian</h1>
+                <h1 class="text-xl md:text-3xl font-extrabold text-blue-900 tracking-tight">Portal Ujian CBT Terproteksi</h1>
                 <h2 class="text-sm md:text-lg font-semibold text-slate-600">SMAN 1 Banda Aceh</h2>
                 <div class="inline-flex items-center gap-1.5 mt-2 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold rounded-full">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                    Sistem Anti-Kecurangan Mobile v3.0
+                    Sistem Anti-Kecurangan Mobile v3.1
                 </div>
             </div>
 
@@ -425,7 +425,7 @@
         const PROCTOR_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
         const HASH_SALT = '_cbt_sman1_salt';
 
-        // Selisih waktu server vs lokal perangkat (anti-manipulasi jam HP)
+        // Selisih waktu server vs lokal perangkat
         let serverTimeOffsetMs = 0;
 
         function getAccurateNow() {
@@ -440,7 +440,6 @@
                 const hashBuffer = await crypto.subtle.digest('SHA-256', data);
                 return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
             }
-            // Fallback SHA-256 murni jika diakses melalui HTTP non-secure
             const utf8 = unescape(encodeURIComponent(str));
             const words = [];
             for (let i = 0; i < utf8.length; i++) words[i >> 2] |= (utf8.charCodeAt(i) & 0xff) << (24 - (i % 4) * 8);
@@ -493,7 +492,7 @@
             return salted;
         };
 
-        // --- DEVICE FINGERPRINTING & ID PERANGKAT PERSISTEN (ANTI-INCOGNITO RESET) ---
+        // --- DEVICE FINGERPRINTING & ID PERANGKAT ---
         function generateHardwareSignature() {
             const raw = [
                 navigator.userAgent,
@@ -604,20 +603,89 @@
             currentTimeClock.innerText = now.toLocaleTimeString('id-ID') + ' WIB';
         }, 1000);
 
+        // --- PARSER TANGGAL & JAM UNIVERSAL (MENDUKUNG FORMAT INDONESIA & SPREADSHEET) ---
+        function parseStringDateFlexible(rawStr) {
+            if (!rawStr) return 0;
+            const s = String(rawStr).trim().replace(/\s+/g, ' ');
+
+            // 1. Format Indonesia / Eropa: DD/MM/YYYY [HH:mm[:ss]] atau DD-MM-YYYY [HH.mm[.ss]]
+            const idMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[\s,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/);
+            if (idMatch) {
+                const day = parseInt(idMatch[1], 10);
+                const month = parseInt(idMatch[2], 10) - 1;
+                const year = parseInt(idMatch[3], 10);
+                const hour = idMatch[4] ? parseInt(idMatch[4], 10) : 0;
+                const minute = idMatch[5] ? parseInt(idMatch[5], 10) : 0;
+                const second = idMatch[6] ? parseInt(idMatch[6], 10) : 0;
+                const dt = new Date(year, month, day, hour, minute, second).getTime();
+                if (!isNaN(dt) && dt > 0) return dt;
+            }
+
+            // 2. Format ISO: YYYY-MM-DD [HH:mm[:ss]] atau YYYY/MM/DD [HH:mm[:ss]]
+            const isoMatch = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[\s,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/);
+            if (isoMatch) {
+                const year = parseInt(isoMatch[1], 10);
+                const month = parseInt(isoMatch[2], 10) - 1;
+                const day = parseInt(isoMatch[3], 10);
+                const hour = isoMatch[4] ? parseInt(isoMatch[4], 10) : 0;
+                const minute = isoMatch[5] ? parseInt(isoMatch[5], 10) : 0;
+                const second = isoMatch[6] ? parseInt(isoMatch[6], 10) : 0;
+                const dt = new Date(year, month, day, hour, minute, second).getTime();
+                if (!isNaN(dt) && dt > 0) return dt;
+            }
+
+            // 3. Format Hanya Jam (misal: "08:00" atau "10:30:00" atau "08.00") -> Asumsikan hari ini
+            const timeOnlyMatch = s.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/);
+            if (timeOnlyMatch) {
+                const now = new Date(getAccurateNow());
+                const hour = parseInt(timeOnlyMatch[1], 10);
+                const minute = parseInt(timeOnlyMatch[2], 10);
+                const second = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
+                const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, second).getTime();
+                if (!isNaN(dt) && dt > 0) return dt;
+            }
+
+            // 4. Fallback standar JavaScript Date (untuk format teks Inggris seperti "Dec 1, 2026 08:00:00")
+            const nativeParsed = new Date(s).getTime();
+            return (!isNaN(nativeParsed) && nativeParsed > 0) ? nativeParsed : 0;
+        }
+
         function parseGoogleDate(cell) {
             if (!cell) return 0;
-            if (cell.f) {
-                const parsed = new Date(cell.f).getTime();
-                if (!isNaN(parsed) && parsed > 0) return parsed;
-            }
+
+            // Prioritas 1: Format bawaan Google Visualization API: "Date(2026,11,1,8,0,0)"
             if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
                 const nums = cell.v.match(/\d+/g);
                 if (nums && nums.length >= 3) {
-                    return new Date(nums[0], nums[1], nums[2], nums[3] || 0, nums[4] || 0, nums[5] || 0).getTime();
+                    const year = parseInt(nums[0], 10);
+                    const month = parseInt(nums[1], 10); // Google gviz sudah 0-indexed untuk bulan
+                    const day = parseInt(nums[2], 10);
+                    const hour = nums[3] ? parseInt(nums[3], 10) : 0;
+                    const minute = nums[4] ? parseInt(nums[4], 10) : 0;
+                    const second = nums[5] ? parseInt(nums[5], 10) : 0;
+
+                    // Jika cell hanya berupa Time-of-Day di Sheets (tahun 1899), tempelkan ke tanggal hari ini
+                    if (year <= 1900) {
+                        const now = new Date(getAccurateNow());
+                        return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, second).getTime();
+                    }
+                    return new Date(year, month, day, hour, minute, second).getTime();
                 }
             }
-            const fallback = new Date(cell.v).getTime();
-            return isNaN(fallback) ? 0 : fallback;
+
+            // Prioritas 2: Parsing teks terformat (cell.f) dengan dukungan DD/MM/YYYY Indonesia
+            if (cell.f) {
+                const parsedF = parseStringDateFlexible(cell.f);
+                if (parsedF > 0) return parsedF;
+            }
+
+            // Prioritas 3: Parsing nilai mentah (cell.v)
+            if (cell.v !== null && cell.v !== undefined) {
+                const parsedV = parseStringDateFlexible(cell.v);
+                if (parsedV > 0) return parsedV;
+            }
+
+            return 0;
         }
 
         // --- 1. SINKRONISASI DATA DARI SPREADSHEET (JSONP + FETCH HYBRID) ---
@@ -671,7 +739,6 @@
         async function tryFetchFallback() {
             try {
                 const response = await fetch(SHEET_URL);
-                // Sinkronisasi waktu server dari header HTTP Date jika tersedia
                 const serverDateHdr = response.headers.get('Date');
                 if (serverDateHdr) {
                     const srvMs = new Date(serverDateHdr).getTime();
@@ -889,11 +956,11 @@
                         <div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-1">
                             <span class="inline-flex items-center">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
-                                Mulai: <strong class="text-slate-700 ml-1">${exam.startStr}</strong>
+                                Mulai: <strong class="text-slate-700 ml-1">${exam.startStr || '-'}</strong>
                             </span>
                             <span class="inline-flex items-center">
                                 <span class="w-1.5 h-1.5 rounded-full bg-red-500 mr-1.5"></span>
-                                Selesai: <strong class="text-slate-700 ml-1">${exam.endStr}</strong>
+                                Selesai: <strong class="text-slate-700 ml-1">${exam.endStr || '-'}</strong>
                             </span>
                         </div>
                     </div>
@@ -954,11 +1021,15 @@
                     return;
                 }
 
-                if (now < exam.startTime) {
+                // Cek validitas timestamp agar tidak salah menganggap "Selesai" jika kolom waktu kosong/belum terbaca
+                const hasValidStart = exam.startTime && exam.startTime > 0;
+                const hasValidEnd = exam.endTime && exam.endTime > 0;
+
+                if (hasValidStart && now < exam.startTime) {
                     btn.disabled = true;
                     btn.className = "w-full md:w-auto px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-slate-400 cursor-not-allowed shadow-none";
                     btn.innerText = `⏳ Mulai dalam ${formatTime(exam.startTime - now)}`;
-                } else if (now > exam.endTime) {
+                } else if (hasValidEnd && now > exam.endTime) {
                     btn.disabled = true;
                     btn.className = "w-full md:w-auto px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-slate-400 cursor-not-allowed opacity-80";
                     btn.innerText = "⛔ Selesai";
@@ -975,18 +1046,22 @@
             });
 
             if (isExamActive && selectedExam) {
-                const remaining = selectedExam.endTime - now;
-                if (remaining > 0) {
-                    timeRemainingDisplay.innerText = formatTime(remaining);
-                    if (remaining <= 60000) {
-                        urgentWarningBanner.classList.remove('hidden');
-                        timeRemainingDisplay.classList.add('animate-pulse');
+                if (selectedExam.endTime && selectedExam.endTime > 0) {
+                    const remaining = selectedExam.endTime - now;
+                    if (remaining > 0) {
+                        timeRemainingDisplay.innerText = formatTime(remaining);
+                        if (remaining <= 60000) {
+                            urgentWarningBanner.classList.remove('hidden');
+                            timeRemainingDisplay.classList.add('animate-pulse');
+                        } else {
+                            urgentWarningBanner.classList.add('hidden');
+                            timeRemainingDisplay.classList.remove('animate-pulse');
+                        }
                     } else {
-                        urgentWarningBanner.classList.add('hidden');
-                        timeRemainingDisplay.classList.remove('animate-pulse');
+                        forceStopExam();
                     }
                 } else {
-                    forceStopExam();
+                    timeRemainingDisplay.innerText = "AKTIF";
                 }
             }
         }
@@ -1013,7 +1088,6 @@
             const exam = examsList.find(e => e.id === id);
             if (!exam) return;
 
-            // Buka kunci AudioContext tepat saat interaksi klik pertama siswa (wajib untuk mobile)
             unlockAudioContext();
 
             const storageKey = `cbt_exam_state_${exam.id}`;
@@ -1064,11 +1138,9 @@
                     await elem.msRequestFullscreen();
                     isFullscreenSupported = true;
                 } else {
-                    // iOS Safari tidak mendukung Fullscreen API pada elemen standar -> gunakan viewport lock
                     isFullscreenSupported = false;
                 }
             } catch (err) {
-                // Fallback aman agar iOS / WebView tetap bisa melaksanakan ujian dengan proteksi tab/fokus
                 isFullscreenSupported = false;
                 console.warn("Fullscreen API dibatasi browser ini, beralih ke Viewport Lock:", err);
             }
@@ -1086,17 +1158,13 @@
             if (devIndicator) devIndicator.innerText = `ID: ${DEVICE_ID}`;
             updateViolationBadge();
 
-            // Simpan lebar awal layar untuk deteksi split-screen horizontal yang akurat
             initialScreenWidth = window.innerWidth;
-
-            // History Trap (Mencegah tombol Back fisik/gesture di Android/iOS)
             history.pushState({ cbtLock: true }, document.title, location.href);
 
             if (examFrame.src === "about:blank" || examFrame.src !== selectedExam.url) {
                 examFrame.src = selectedExam.url;
             }
 
-            // Auto-supresi pelanggaran saat iframe memuat halaman baru (navigasi bagian / konfirmasi submit)
             examFrame.onload = () => {
                 if (isExamActive && !submitGracePeriodActive) {
                     violationCooldown = true;
@@ -1192,7 +1260,6 @@
             }
         }
 
-        // Konfirmasi sebelum menutup ujian (mencegah siswa tidak sengaja menekan tombol Submit CBT)
         function confirmManualSubmit() {
             if (!isExamActive) return;
             const yakin = confirm("Apakah Anda yakin sudah menekan tombol KIRIM / SUBMIT di dalam Google Form dan melihat tulisan 'Tanggapan Anda telah direkam'?");
@@ -1313,8 +1380,6 @@
 
 
         // --- 4. HARDENING SISTEM & LISTENERS KEAMANAN MOBILE ---
-
-        // A. Deteksi Fullscreen Exit (Hanya aktif jika browser memang masuk fullscreen)
         function checkFullscreenExit() {
             if (!isFullscreenSupported) return;
             const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
@@ -1327,14 +1392,12 @@
         document.addEventListener('mozfullscreenchange', checkFullscreenExit);
         document.addEventListener('MSFullscreenChange', checkFullscreenExit);
 
-        // B. Deteksi Tab Hidden / Home Button / Switch App (Android & iOS)
         document.addEventListener('visibilitychange', () => {
             if (document.hidden && isExamActive) {
                 triggerViolation('visibility');
             }
         });
 
-        // Page Lifecycle API tambahan untuk Safari iOS & Mobile Chrome
         window.addEventListener('pagehide', () => {
             if (isExamActive) triggerViolation('visibility');
         });
@@ -1342,13 +1405,11 @@
             if (isExamActive) triggerViolation('visibility');
         });
 
-        // C. Deteksi Kehilangan Fokus Window Cerdas (Anti Floating App / Chat Bubble)
         window.addEventListener('blur', () => {
             if (!isExamActive) return;
 
             setTimeout(() => {
                 if (!isExamActive) return;
-                // Jika fokus berpindah ke dalam iframe Google Form, itu interaksi sah siswa
                 if (document.activeElement === examFrame) {
                     return;
                 }
@@ -1358,7 +1419,6 @@
             }, 300);
         });
 
-        // Watchdog berkala setiap 1 detik untuk mendeteksi floating window yang mencuri fokus
         function startFocusWatchdog() {
             stopFocusWatchdog();
             focusWatchdogInterval = setInterval(() => {
@@ -1380,9 +1440,6 @@
             }
         }
 
-        // D. Deteksi Split-Screen Mobile Cerdas (Kebal Virtual Keyboard!)
-        // Virtual keyboard di HP mengubah tinggi layar (innerHeight), BUKAN lebar layar (innerWidth).
-        // Sedangkan Split-Screen di HP/Tablet mempersempit lebar layar atau tinggi layar saat keyboard TIDAK aktif.
         window.addEventListener('resize', () => {
             if (!isExamActive) return;
 
@@ -1391,24 +1448,20 @@
             const widthRatio = window.innerWidth / screenW;
             const heightRatio = window.innerHeight / screenH;
 
-            // Cek apakah keyboard virtual sedang terbuka menggunakan VisualViewport API
             const isVirtualKeyboardOpen = window.visualViewport 
                 ? (window.visualViewport.height < screenH * 0.78 && document.activeElement === examFrame)
                 : (document.activeElement === examFrame);
 
-            // 1. Jika lebar jendela menyusut drastis (< 80% layar), pasti split-screen horizontal
             if (widthRatio < 0.80) {
                 triggerViolation('split_screen');
                 return;
             }
 
-            // 2. Jika tinggi jendela menyusut drastis (< 65%) PADAHAL keyboard tidak sedang digunakan
             if (!isVirtualKeyboardOpen && heightRatio < 0.65) {
                 triggerViolation('split_screen');
             }
         });
 
-        // E. History Trap (Mencegah tombol Back fisik/gestur swipe back di Android/iOS)
         window.addEventListener('popstate', () => {
             if (isExamActive) {
                 history.pushState({ cbtLock: true }, document.title, location.href);
@@ -1416,7 +1469,6 @@
             }
         });
 
-        // F. Konfirmasi Sebelum Refresh / Tutup Tab
         window.addEventListener('beforeunload', (e) => {
             if (isExamActive) {
                 e.preventDefault();
@@ -1425,12 +1477,10 @@
             }
         });
 
-        // G. Blokir Klik Kanan, Long-Press Menu, Seleksi Teks & Drag-Drop
         document.addEventListener('contextmenu', e => e.preventDefault());
         document.addEventListener('dragstart', e => e.preventDefault());
         document.addEventListener('drop', e => e.preventDefault());
 
-        // H. Blokir Shortcut Keyboard Terlarang (Untuk Tablet dengan Keyboard Eksternal / Laptop)
         window.addEventListener('keydown', (e) => {
             if (!isExamActive) return;
 
@@ -1479,7 +1529,6 @@
             try {
                 if ('wakeLock' in navigator) {
                     wakeLock = await navigator.wakeLock.request('screen');
-                    // Minta ulang Wake Lock otomatis jika layar sempat terkunci lalu dibuka kembali
                     wakeLock.addEventListener('release', () => {
                         if (isExamActive) requestWakeLock();
                     });
