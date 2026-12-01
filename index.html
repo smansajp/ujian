@@ -6,10 +6,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <title>Portal Ujian - SMAN 1 Banda Aceh</title>
-    <!-- Tailwind CSS untuk tata letak modern -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Mencegah scroll, pull-to-refresh, dan seleksi teks di mobile */
         html, body {
             width: 100%;
             height: 100%;
@@ -24,7 +22,12 @@
             touch-action: manipulation;
         }
 
-        /* Container iframe Google Form yang stabil */
+        /* Izinkan seleksi hanya di input/textarea */
+        input, textarea {
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
         #exam-wrapper {
             width: 100%;
             height: 100%;
@@ -40,13 +43,9 @@
             display: block;
         }
 
-        /* Watermark dinamis samar di atas layar ujian (anti-foto soal) */
         #watermark-overlay {
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            inset: 0;
             pointer-events: none;
             z-index: 25;
             display: flex;
@@ -59,15 +58,14 @@
 
         .watermark-text {
             transform: rotate(-18deg);
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 700;
             color: #334155;
-            padding: 3rem 1.5rem;
+            padding: 2.75rem 1.25rem;
             white-space: nowrap;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.04em;
         }
 
-        /* Custom scrollbar untuk kartu ujian */
         .custom-scrollbar::-webkit-scrollbar {
             width: 6px;
         }
@@ -83,7 +81,6 @@
             background: #64748b;
         }
 
-        /* Animasi berkedip untuk alarm pelanggaran */
         @keyframes pulse-red {
             0%, 100% { background-color: rgba(127, 29, 29, 0.98); }
             50% { background-color: rgba(185, 28, 28, 0.98); }
@@ -91,131 +88,138 @@
         .animate-danger {
             animation: pulse-red 1.2s infinite ease-in-out;
         }
+
+        /* Aturan dialog modal modern: cegah scroll halaman di belakang modal */
+        dialog:modal {
+            overscroll-behavior: contain;
+            border: none;
+            padding: 0;
+            background: transparent;
+            max-width: 100vw;
+            max-height: 100dvh;
+        }
+        dialog::backdrop {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(4px);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans h-full w-full overflow-hidden relative">
 
     <!-- ========================================== -->
-    <!-- 1. HALAMAN AWAL (SEBELUM MASUK UJIAN)      -->
+    <!-- 1. HALAMAN AWAL (BERANDA UJIAN)            -->
     <!-- ========================================== -->
-    <div id="start-screen" class="flex flex-col items-center justify-center h-full w-full bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100 absolute z-50 p-4 overflow-y-auto">
-        <div class="max-w-2xl w-full p-5 md:p-8 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col my-auto transition-all">
-            
+    <div id="start-screen" class="flex flex-col items-center h-full w-full bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100 absolute inset-0 z-50 p-3 md:p-5 overflow-y-auto">
+        <div class="max-w-2xl w-full p-4 md:p-7 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col my-auto transition-all">
+
             <!-- Header Sekolah -->
-            <div class="text-center mb-4">
-                <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRU4aWS0JTndILtQ285YBV_geXCV5LlJIn5ZA&s" 
-                     alt="Logo Sekolah" 
-                     class="h-16 md:h-20 mx-auto mb-2.5 drop-shadow-md rounded-lg object-contain" 
+            <div class="text-center mb-3.5">
+                <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRU4aWS0JTndILtQ285YBV_geXCV5LlJIn5ZA&s"
+                     alt="Logo SMAN 1 Banda Aceh"
+                     class="h-14 md:h-18 mx-auto mb-2 drop-shadow-md rounded-lg object-contain"
                      onerror="this.style.display='none'">
                 <h1 class="text-xl md:text-3xl font-extrabold text-blue-900 tracking-tight">Portal Ujian</h1>
-                <h2 class="text-sm md:text-lg font-semibold text-slate-600">SMAN 1 Banda Aceh</h2>
-                <div class="inline-flex items-center gap-1.5 mt-2 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold rounded-full">
+                <h2 class="text-xs md:text-base font-semibold text-slate-600">SMAN 1 Banda Aceh</h2>
+                <div class="inline-flex items-center gap-1.5 mt-1.5 px-3 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold rounded-full">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                    Sistem Anti-Kecurangan Mobile v3.2
+                    Sistem Anti-Kecurangan Mobile v4.0
                 </div>
             </div>
 
-            <!-- Ketentuan & Peringatan Keamanan -->
-            <div class="bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3.5 text-left rounded-r-xl mb-4 text-xs space-y-1">
-                <p class="font-bold flex items-center text-amber-800">
-                    <svg class="w-4 h-4 mr-1.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-                    </svg>
-                    Protokol Pengawasan Perangkat Mobile
-                </p>
-                <ul class="list-disc ml-5 space-y-0.5 text-slate-700">
+            <!-- Ketentuan & Peringatan Keamanan (Ringkas & Jelas) -->
+            <details class="bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 text-left rounded-r-xl mb-3.5 text-xs group" open>
+                <summary class="font-bold flex items-center justify-between text-amber-800 cursor-pointer list-none">
+                    <span class="flex items-center">
+                        <svg class="w-4 h-4 mr-1.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                        Protokol Pengawasan Ujian
+                    </span>
+                    <span class="text-[10px] text-amber-700 font-semibold group-open:hidden">Lihat Aturan ▾</span>
+                </summary>
+                <ul class="list-disc ml-5 mt-1.5 space-y-0.5 text-slate-700">
                     <li>Aktifkan mode <strong>Jangan Ganggu (Do Not Disturb)</strong> agar notifikasi tidak memicu pelanggaran.</li>
-                    <li>Dilarang berpindah aplikasi, membuka <em>floating app/chat bubble</em>, tombol Back, atau <em>split-screen</em>.</li>
-                    <li>Batas maksimal pelanggaran <strong>3 kali</strong>. Jika tercapai, ujian <strong>terkunci permanen</strong> di server &amp; perangkat.</li>
-                    <li>Sebelum sisa waktu 1 menit habis, wajib klik tombol <strong>KIRIM (SUBMIT)</strong> di dalam Google Form.</li>
+                    <li>Dilarang pindah aplikasi, membuka <em>chat bubble/floating app</em>, tombol Back, atau <em>split-screen</em>.</li>
+                    <li>Batas maksimal pelanggaran <strong>3 kali</strong>, setelah itu ujian <strong>terkunci otomatis</strong> di server &amp; perangkat.</li>
+                    <li>Setelah menekan <strong>Kirim / Submit</strong> di Google Form, tekan tombol <strong>Sudah Submit</strong> di bilah atas.</li>
                 </ul>
+            </details>
+
+            <!-- Identitas Singkat Peserta (Opsional, Memudahkan Proktor) -->
+            <div class="mb-3.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                <label for="student-identity-input" class="text-[11px] font-bold text-slate-600 whitespace-nowrap flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                    </svg>
+                    Nama &amp; Kelas:
+                </label>
+                <input id="student-identity-input"
+                       type="text"
+                       maxlength="60"
+                       placeholder="Contoh: Ahmad - XII IPA 1 (untuk identitas log & watermark)"
+                       class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800">
             </div>
 
-            <!-- Daftar Mata Pelajaran dari Spreadsheet -->
+            <!-- Daftar Mata Pelajaran -->
             <div class="text-left">
-                <div class="flex items-center justify-between mb-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <h3 class="text-sm font-bold text-slate-800 flex items-center">
                         <svg class="w-4 h-4 mr-1.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
                         </svg>
                         Pilih Mata Pelajaran
                     </h3>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5">
                         <span id="time-sync-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-500">Sinkron Jam...</span>
-                        <span id="current-time-clock" class="text-xs font-mono font-bold text-slate-600">00:00:00 WIB</span>
+                        <span id="current-time-clock" class="text-xs font-mono font-bold text-slate-700">00:00:00 WIB</span>
+                        <button type="button"
+                                id="refresh-schedule-btn"
+                                onclick="fetchExamData(true)"
+                                title="Muat ulang jadwal ujian"
+                                class="p-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-600 border border-slate-200 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Filter Jenjang / Kelas (X, XI, XII) -->
-                <div id="grade-filter-tabs" class="flex flex-wrap items-center gap-1.5 mb-3">
-                    <button type="button" onclick="setGradeFilter('ALL')" id="tab-grade-ALL" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-blue-600 text-white">
+                <!-- Filter Jenjang / Kelas -->
+                <div id="grade-filter-tabs" class="flex flex-wrap items-center gap-1.5 mb-2.5">
+                    <button type="button" onclick="setGradeFilter('ALL')" id="tab-grade-ALL" class="grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all shadow-sm bg-blue-600 text-white">
                         Semua
                     </button>
-                    <button type="button" onclick="setGradeFilter('X')" id="tab-grade-X" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    <button type="button" onclick="setGradeFilter('X')" id="tab-grade-X" class="grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
                         Kelas X
                     </button>
-                    <button type="button" onclick="setGradeFilter('XI')" id="tab-grade-XI" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    <button type="button" onclick="setGradeFilter('XI')" id="tab-grade-XI" class="grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
                         Kelas XI
                     </button>
-                    <button type="button" onclick="setGradeFilter('XII')" id="tab-grade-XII" class="grade-tab px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    <button type="button" onclick="setGradeFilter('XII')" id="tab-grade-XII" class="grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
                         Kelas XII
                     </button>
+                    <span id="cache-notice-badge" class="hidden ml-auto text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                        Mode Cache Offline
+                    </span>
                 </div>
-                
-                <div id="exams-container" class="space-y-2.5 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
+
+                <div id="exams-container" class="space-y-2.5 max-h-[40dvh] overflow-y-auto pr-1 custom-scrollbar">
                     <div class="text-center py-6 text-slate-500 animate-pulse text-sm">
                         ⏳ Menghubungkan ke jadwal ujian sekolah...
                     </div>
                 </div>
             </div>
 
-            <!-- Footer Hak Cipta & Info Proktor -->
-            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                <span>SMAN 1 Banda Aceh &copy; 2026 &bull; <span id="home-device-id" class="font-mono"></span></span>
-                <button type="button" onclick="showProctorQuickModal()" class="hover:text-blue-600 underline font-medium">Bantuan Proktor</button>
-            </div>
-        </div>
-    </div>
-
-
-    <!-- ========================================== -->
-    <!-- 2. WADAH GOOGLE FORM (SAAT UJIAN AKTIF)    -->
-    <!-- ========================================== -->
-    <div id="exam-container" class="hidden h-full w-full absolute top-0 left-0 bg-white z-10 flex flex-col">
-        
-        <!-- Spanduk Peringatan Sisa Waktu 1 Menit -->
-        <div id="urgent-warning-banner" class="hidden w-full bg-red-600 text-white text-center py-2.5 px-4 font-bold text-xs md:text-sm z-[70] animate-bounce shadow-lg flex items-center justify-center gap-2">
-            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-            </svg>
-            <span>⚠️ SISA WAKTU KURANG DARI 1 MENIT! Segera scroll ke bawah dan klik tombol <strong>KIRIM / SUBMIT</strong> sekarang!</span>
-        </div>
-
-        <!-- Wrapper Iframe & Watermark -->
-        <div id="exam-wrapper" class="flex-grow relative">
-            <!-- Dynamic Watermark Overlay -->
-            <div id="watermark-overlay"></div>
-
-            <!-- Iframe Google Form -->
-            <iframe id="exam-frame" 
-                    src="about:blank" 
-                    allow="fullscreen; camera; microphone" 
-                    allowfullscreen
-                    class="transition-all duration-300">
-                Memuat lembar ujian...
-            </iframe>
-
-            <!-- TOMBOL SAYA SUDAH SUBMIT -->
-            <div id="submit-grace-container" class="hidden fixed bottom-4 left-4 z-[90] pointer-events-auto">
-                <button id="submit-grace-btn"
-                        type="button"
-                        onclick="confirmManualSubmit()"
-                        class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-2xl border-2 border-emerald-400 transition-all duration-150 select-none"
-                        title="Klik setelah berhasil menekan Kirim / Submit di Google Form">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+            <!-- Footer Info Perangkat & Panel Proktor -->
+            <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span>SMAN 1 Banda Aceh &copy; 2026 &bull; <span id="home-device-id" class="font-mono font-semibold text-slate-700"></span></span>
+                <button type="button" onclick="openProctorAuth('home')" class="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 font-semibold">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
                     </svg>
-                    <span>Saya Sudah Submit</span>
+                    Panel Proktor
                 </button>
             </div>
         </div>
@@ -223,34 +227,87 @@
 
 
     <!-- ========================================== -->
-    <!-- 3. TOP STATUS BAR (TIMER & INFO PESERTA)   -->
+    <!-- 2. WADAH UJIAN (NON-OVERLAPPING TOP BAR)   -->
     <!-- ========================================== -->
-    <div id="floating-timer" class="hidden fixed top-2.5 right-2.5 bg-white/95 backdrop-blur shadow-xl border-2 border-slate-200 px-3 py-1.5 rounded-xl z-[60] flex items-center space-x-2.5 pointer-events-auto">
-        <div class="flex items-center space-x-1.5 text-red-600">
-            <svg class="w-5 h-5 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+    <div id="exam-container" class="hidden h-full w-full absolute inset-0 bg-white z-10 flex flex-col">
+
+        <!-- Bilah Status Atas Rapi (Tidak menutupi soal atau tombol Kirim Google Form!) -->
+        <header id="exam-topbar" class="shrink-0 w-full bg-white/95 backdrop-blur border-b border-slate-200 px-2.5 md:px-4 py-1.5 flex items-center justify-between gap-2 z-[60] shadow-sm">
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                    <span id="active-student-display" class="text-xs md:text-sm font-bold text-slate-800 truncate">Ujian CBT</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[10px]">
+                    <span id="active-device-indicator" class="font-mono font-medium text-slate-500">ID: -</span>
+                    <span class="text-slate-300">&bull;</span>
+                    <span id="active-violation-indicator" class="font-bold text-emerald-600">0 / 3 Pelanggaran</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-1 bg-red-50 border border-red-200 px-2 py-1 rounded-lg">
+                    <svg class="w-3.5 h-3.5 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span id="time-remaining" class="text-xs md:text-sm font-black font-mono text-red-600">00:00:00</span>
+                </div>
+
+                <button type="button"
+                        onclick="reloadExamFrame()"
+                        title="Muat ulang form jika jaringan melambat"
+                        class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                </button>
+
+                <button id="submit-grace-btn"
+                        type="button"
+                        onclick="openSubmitConfirmDialog()"
+                        class="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold px-2.5 md:px-3 py-1.5 rounded-lg shadow border border-emerald-500 transition select-none"
+                        title="Klik setelah berhasil menekan Kirim / Submit di Google Form">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                    <span>Sudah Submit</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Spanduk Peringatan Sisa Waktu 1 Menit -->
+        <div id="urgent-warning-banner" class="hidden shrink-0 w-full bg-red-600 text-white text-center py-2 px-3 font-bold text-xs md:text-sm z-[70] shadow-md flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 shrink-0 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
             </svg>
-            <div class="flex flex-col">
-                <span class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Sisa Waktu</span>
-                <span id="time-remaining" class="text-base md:text-xl font-black font-mono leading-tight text-red-600">00:00:00</span>
-            </div>
+            <span>⚠️ SISA WAKTU &lt; 1 MENIT! Segera scroll ke bawah dan klik <strong>KIRIM / SUBMIT</strong> sekarang!</span>
         </div>
-        <div class="h-7 w-[1px] bg-slate-200"></div>
-        <div class="flex flex-col text-right">
-            <span id="active-student-display" class="text-xs font-bold text-slate-700 truncate max-w-[120px] md:max-w-[160px]">Ujian</span>
-            <div class="flex items-center justify-end gap-1 mt-0.5">
-                <span id="active-device-indicator" class="text-[9px] font-mono font-medium text-slate-400">ID: -</span>
-                <span class="text-slate-300 text-[9px]">&bull;</span>
-                <span id="active-violation-indicator" class="text-[10px] font-bold text-emerald-600">0 / 3 Pelanggaran</span>
+
+        <!-- Wrapper Iframe & Watermark -->
+        <div id="exam-wrapper" class="flex-1 min-h-0 relative">
+            <div id="watermark-overlay"></div>
+
+            <!-- Loader Iframe -->
+            <div id="iframe-loading-overlay" class="hidden absolute inset-0 bg-white/90 z-30 flex flex-col items-center justify-center p-4 text-center">
+                <div class="w-9 h-9 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p class="text-sm font-semibold text-slate-700">Memuat lembar soal Google Form...</p>
+                <p class="text-xs text-slate-500 mt-1">Mohon tunggu sebentar</p>
             </div>
+
+            <iframe id="exam-frame"
+                    src="about:blank"
+                    allow="fullscreen; camera; microphone"
+                    allowfullscreen
+                    class="transition-all duration-300">
+                Memuat lembar ujian...
+            </iframe>
         </div>
     </div>
 
 
     <!-- ========================================== -->
-    <!-- 4. OVERLAY PERINGATAN PELANGGARAN          -->
+    <!-- 3. OVERLAY PERINGATAN PELANGGARAN          -->
     <!-- ========================================== -->
-    <div id="warning-screen" class="hidden flex flex-col items-center justify-center h-full w-full animate-danger absolute top-0 left-0 z-[100] text-white p-4">
+    <div id="warning-screen" class="hidden flex flex-col items-center justify-center h-full w-full animate-danger absolute inset-0 z-[100] text-white p-4">
         <div class="max-w-md w-full text-center p-6 md:p-8 bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-2xl border-2 border-red-500">
             <div class="w-16 h-16 mx-auto bg-red-600/30 border border-red-500 rounded-full flex items-center justify-center mb-4 animate-bounce">
                 <svg class="w-10 h-10 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -262,7 +319,7 @@
             <p id="warning-message" class="text-sm md:text-base text-slate-200 mb-4 font-medium">
                 Anda telah keluar dari layar ujian atau membuka aplikasi lain.
             </p>
-            
+
             <div class="bg-red-950/80 border border-red-700/50 p-3.5 rounded-xl mb-4 text-left">
                 <div class="flex justify-between items-center mb-2">
                     <span class="text-xs uppercase font-bold text-red-300">Tingkat Pelanggaran</span>
@@ -275,7 +332,6 @@
                 </div>
             </div>
 
-            <!-- Riwayat Catatan Pelanggaran -->
             <div class="bg-black/40 border border-white/10 rounded-lg p-2.5 mb-5 text-left max-h-24 overflow-y-auto custom-scrollbar text-[11px] text-slate-300">
                 <div class="font-bold text-slate-400 uppercase tracking-wide mb-1">Catatan Waktu Pelanggaran</div>
                 <ul id="violation-logs" class="space-y-1 list-disc ml-4 font-mono text-amber-300"></ul>
@@ -293,20 +349,20 @@
 
 
     <!-- ========================================== -->
-    <!-- 5. OVERLAY BLOKIR PERMANEN                 -->
+    <!-- 4. OVERLAY BLOKIR PERMANEN                 -->
     <!-- ========================================== -->
-    <div id="blocked-screen" class="hidden flex flex-col items-center justify-center h-full w-full bg-slate-950 absolute top-0 left-0 z-[1000] text-white p-4">
-        <div class="max-w-md w-full text-center p-8 bg-slate-900 border border-red-800 rounded-2xl shadow-2xl">
-            <div class="w-20 h-20 mx-auto bg-red-950 border border-red-600 rounded-full flex items-center justify-center mb-5 text-red-500">
-                <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div id="blocked-screen" class="hidden flex flex-col items-center justify-center h-full w-full bg-slate-950 absolute inset-0 z-[1000] text-white p-4">
+        <div class="max-w-md w-full text-center p-7 bg-slate-900 border border-red-800 rounded-2xl shadow-2xl">
+            <div class="w-18 h-18 mx-auto bg-red-950 border border-red-600 rounded-full flex items-center justify-center mb-4 p-3 text-red-500">
+                <svg class="w-11 h-11" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path>
                 </svg>
             </div>
-            <h2 class="text-3xl font-extrabold text-red-500 mb-2">UJIAN DIBLOKIR</h2>
-            <p class="text-sm md:text-base text-slate-300 mb-4">
-                Sistem mendeteksi <strong>3 kali pelanggaran aturan keluar dari aplikasi ujian</strong>. Lembar jawaban Anda telah dikunci secara otomatis.
+            <h2 class="text-2xl md:text-3xl font-extrabold text-red-500 mb-2">UJIAN DIBLOKIR</h2>
+            <p class="text-sm text-slate-300 mb-4">
+                Sistem mendeteksi <strong>3 kali pelanggaran</strong>. Akses ujian dikunci otomatis untuk perangkat ini.
             </p>
-            
+
             <div class="bg-red-950/50 border border-red-900/60 p-3.5 rounded-xl mb-5 text-left text-xs font-mono text-red-300 space-y-1">
                 <p><strong>Mata Pelajaran:</strong> <span id="blocked-student-info">-</span></p>
                 <p><strong>ID Perangkat:</strong> <span id="blocked-device-id" class="text-amber-300 font-bold">-</span></p>
@@ -314,38 +370,43 @@
                 <p><strong>Waktu Kunci:</strong> <span id="blocked-timestamp">-</span></p>
             </div>
 
-            <p class="text-xs text-slate-400 mb-5">
-                Silakan panggil <strong>Pengawas Ujian atau Proktor Ruangan</strong> untuk verifikasi dan pembukaan kunci akses.
+            <p class="text-xs text-slate-400 mb-4">
+                Silakan panggil <strong>Pengawas Ujian / Proktor</strong> untuk verifikasi dan pembukaan akses.
             </p>
 
-            <button type="button" onclick="showProctorUnlockModal()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow">
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-                </svg>
-                Otorisasi Buka Kunci (Pengawas / Proktor)
-            </button>
+            <div class="flex flex-col gap-2">
+                <button type="button" onclick="openProctorAuth('blocked')" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow">
+                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                    </svg>
+                    Otorisasi Buka Kunci (Pengawas / Proktor)
+                </button>
+                <button type="button" onclick="backToHomeFromBlocked()" class="w-full bg-transparent hover:bg-slate-800/70 text-slate-400 hover:text-slate-200 font-semibold py-2 px-4 rounded-xl text-xs transition">
+                    Kembali ke Daftar Mata Pelajaran
+                </button>
+            </div>
         </div>
     </div>
 
 
     <!-- ========================================== -->
-    <!-- 6. OVERLAY WAKTU HABIS                     -->
+    <!-- 5. OVERLAY WAKTU HABIS                     -->
     <!-- ========================================== -->
-    <div id="timeout-screen" class="hidden flex flex-col items-center justify-center h-full w-full bg-slate-950 absolute top-0 left-0 z-[1000] text-white p-4">
+    <div id="timeout-screen" class="hidden flex flex-col items-center justify-center h-full w-full bg-slate-950 absolute inset-0 z-[1000] text-white p-4">
         <div class="max-w-md w-full text-center p-8 bg-slate-900 border border-amber-600 rounded-2xl shadow-2xl">
-            <div class="w-20 h-20 mx-auto bg-amber-950/60 border border-amber-500 rounded-full flex items-center justify-center mb-5 text-amber-400">
-                <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="w-18 h-18 mx-auto bg-amber-950/60 border border-amber-500 rounded-full flex items-center justify-center mb-5 p-3 text-amber-400">
+                <svg class="w-11 h-11" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                 </svg>
             </div>
-            <h2 class="text-3xl font-extrabold text-amber-400 mb-2">WAKTU UJIAN SELESAI</h2>
-            <p class="text-sm md:text-base text-slate-300 mb-4">
-                Waktu pengerjaan mata pelajaran ini telah habis. Sistem telah menutup akses Google Form untuk mencegah pengisian susulan.
+            <h2 class="text-2xl md:text-3xl font-extrabold text-amber-400 mb-2">WAKTU UJIAN SELESAI</h2>
+            <p class="text-sm text-slate-300 mb-4">
+                Waktu pengerjaan mata pelajaran ini telah habis. Sistem telah menutup akses Google Form.
             </p>
             <p class="text-xs text-slate-400 mb-6">
-                Pastikan Anda telah menekan tombol Kirim/Submit sebelumnya. Jika jam pada HP Anda tidak akurat, silakan atur ke <strong>Tanggal &amp; Waktu Otomatis</strong> lalu muat ulang.
+                Jika jam pada HP Anda tidak akurat, aktifkan <strong>Tanggal &amp; Waktu Otomatis</strong> lalu muat ulang halaman.
             </p>
-            <button type="button" onclick="location.reload()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2.5 px-5 rounded-lg border border-slate-700">
+            <button type="button" onclick="returnToHomeFromTimeout()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2.5 px-5 rounded-lg border border-slate-700 transition">
                 Kembali ke Beranda Ujian
             </button>
         </div>
@@ -353,20 +414,20 @@
 
 
     <!-- ========================================== -->
-    <!-- 7b. LAYAR KONFIRMASI JAWABAN TERKUMPUL     -->
+    <!-- 6. LAYAR KONFIRMASI JAWABAN TERKUMPUL      -->
     <!-- ========================================== -->
-    <div id="submitted-screen" class="hidden flex flex-col items-center justify-center h-full w-full bg-slate-950 absolute top-0 left-0 z-[1000] text-white p-4">
+    <div id="submitted-screen" class="hidden flex flex-col items-center justify-center h-full w-full bg-slate-950 absolute inset-0 z-[1000] text-white p-4">
         <div class="max-w-md w-full text-center p-8 bg-slate-900 border border-emerald-600 rounded-2xl shadow-2xl">
-            <div class="w-20 h-20 mx-auto bg-emerald-950/60 border-2 border-emerald-500 rounded-full flex items-center justify-center mb-5 text-emerald-400">
-                <svg class="w-11 h-11" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="w-18 h-18 mx-auto bg-emerald-950/60 border-2 border-emerald-500 rounded-full flex items-center justify-center mb-5 p-3 text-emerald-400">
+                <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
                 </svg>
             </div>
             <h2 class="text-2xl font-extrabold text-emerald-400 mb-2">JAWABAN TERKUMPUL</h2>
             <p id="submitted-exam-name" class="text-sm font-semibold text-emerald-300 mb-4">&mdash;</p>
             <p class="text-sm text-slate-300 mb-6">
-                Google Form telah ditutup dan sesi ujian berakhir. Pastikan halaman konfirmasi Google Form tadi menampilkan
-                <strong class="text-white">"Tanggapan Anda telah direkam"</strong> sebelum meninggalkan tempat duduk.
+                Google Form telah ditutup dan sesi ujian selesai. Pastikan halaman konfirmasi tadi menampilkan
+                <strong class="text-white">"Tanggapan Anda telah direkam"</strong>.
             </p>
             <div class="bg-slate-800 rounded-xl px-4 py-3 mb-6 text-xs text-slate-400 text-left space-y-1 border border-slate-700">
                 <p>⏱ Waktu submit: <strong id="submitted-time" class="text-white">&mdash;</strong></p>
@@ -381,54 +442,183 @@
 
 
     <!-- ========================================== -->
-    <!-- 7. MODAL OTORISASI PROKTOR / PENGAWAS      -->
+    <!-- 7. NATIVE <DIALOG> KONFIRMASI SUBMIT       -->
     <!-- ========================================== -->
-    <div id="proctor-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[2000] flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl p-6 max-w-sm w-full text-slate-800 shadow-2xl border border-slate-200">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-base font-bold text-slate-900 flex items-center">
+    <dialog id="submit-confirm-dialog" aria-labelledby="submit-confirm-title">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-[92vw] text-slate-800 shadow-2xl border border-slate-200">
+            <h1 id="submit-confirm-title" class="text-base font-extrabold text-slate-900 mb-2 flex items-center gap-2">
+                <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center text-sm">✓</span>
+                Konfirmasi Selesai Ujian
+            </h1>
+            <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                Apakah Anda yakin sudah menekan tombol <strong>KIRIM / SUBMIT</strong> di dalam Google Form dan melihat tulisan
+                <strong class="text-emerald-700">"Tanggapan Anda telah direkam"</strong>?
+            </p>
+            <form method="dialog" class="flex gap-2 justify-end">
+                <button value="cancel" autofocus class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 transition">
+                    Belum, Kembali
+                </button>
+                <button value="confirm" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow transition">
+                    Ya, Sudah Submit
+                </button>
+            </form>
+        </div>
+    </dialog>
+
+
+    <!-- ========================================== -->
+    <!-- 8. NATIVE <DIALOG> PESAN / NOTICE          -->
+    <!-- ========================================== -->
+    <dialog id="notice-dialog" aria-labelledby="notice-dialog-title">
+        <div class="bg-white rounded-2xl p-5 max-w-sm w-[92vw] text-slate-800 shadow-2xl border border-slate-200">
+            <h1 id="notice-dialog-title" class="text-base font-bold text-slate-900 mb-2">Informasi</h1>
+            <p id="notice-dialog-body" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line mb-4"></p>
+            <form method="dialog" class="flex justify-end">
+                <button value="ok" autofocus class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition">
+                    Mengerti
+                </button>
+            </form>
+        </div>
+    </dialog>
+
+
+    <!-- ========================================== -->
+    <!-- 9. NATIVE <DIALOG> OTORISASI & PANEL PROKTOR-->
+    <!-- ========================================== -->
+    <dialog id="proctor-dialog" aria-labelledby="proctor-dialog-title">
+        <div class="bg-white rounded-2xl p-5 md:p-6 max-w-lg w-[94vw] text-slate-800 shadow-2xl border border-slate-200 max-h-[90dvh] flex flex-col">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+                <h1 id="proctor-dialog-title" class="text-base font-bold text-slate-900 flex items-center">
                     <svg class="w-5 h-5 mr-1.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
                     </svg>
-                    Otorisasi Pengawas
-                </h3>
-                <button type="button" onclick="closeProctorModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+                    Otorisasi &amp; Panel Proktor
+                </h1>
+                <button type="button" onclick="closeProctorDialog()" aria-label="Tutup" class="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none px-1">&times;</button>
             </div>
-            <p class="text-xs text-slate-600 mb-3">Masukkan PIN Proktor untuk membuka blokir atau mereset pelanggaran siswa ini:</p>
-            <input type="password" inputmode="numeric" id="proctor-pin" placeholder="Masukkan PIN Pengawas..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg mb-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            
-            <div class="flex flex-col gap-2">
-                <button type="button" onclick="verifyAndUnlock(false)" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs transition">
-                    Beri 1 Kesempatan Lanjutan
-                </button>
-                <button type="button" onclick="verifyAndUnlock(true)" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-xs transition">
-                    Reset Total Pelanggaran (0 Pelanggaran)
-                </button>
-                <button type="button" onclick="closeProctorModal()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 rounded-lg text-xs transition">
+
+            <!-- Langkah 1: Input PIN -->
+            <div id="proctor-auth-step" class="space-y-3">
+                <p id="proctor-auth-subtitle" class="text-xs text-slate-600">
+                    Masukkan PIN Proktor untuk membuka blokir perangkat atau mengakses Dashboard Pengawas:
+                </p>
+                <input type="password"
+                       inputmode="numeric"
+                       id="proctor-pin"
+                       autofocus
+                       autocomplete="off"
+                       placeholder="Masukkan PIN Pengawas..."
+                       class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+
+                <p id="proctor-pin-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+
+                <div id="proctor-unlock-actions" class="flex flex-col gap-2">
+                    <button type="button" onclick="handleProctorAction('chance')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs transition">
+                        Beri 1 Kesempatan Lanjutan
+                    </button>
+                    <button type="button" onclick="handleProctorAction('reset')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-xs transition">
+                        Reset Total Pelanggaran (0 Pelanggaran)
+                    </button>
+                </div>
+
+                <div id="proctor-home-actions" class="hidden flex flex-col gap-2">
+                    <button type="button" onclick="handleProctorAction('dashboard')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs transition">
+                        Masuk ke Dashboard Proktor
+                    </button>
+                </div>
+
+                <button type="button" onclick="closeProctorDialog()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 rounded-lg text-xs transition">
                     Batal
                 </button>
             </div>
-            <p class="text-[10px] text-slate-400 text-center mt-3">Hanya diotorisasi oleh Pengawas Ruang / Proktor Resmi</p>
+
+            <!-- Langkah 2: Dashboard Proktor (Terbuka setelah PIN valid dari Beranda) -->
+            <div id="proctor-dashboard-step" class="hidden flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto custom-scrollbar pr-1">
+                <!-- Ringkasan Server -->
+                <div class="grid grid-cols-4 gap-1.5 text-center">
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-2">
+                        <div id="stat-blocked" class="text-base font-extrabold text-red-700">-</div>
+                        <div class="text-[10px] font-semibold text-red-600">Blokir</div>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-2">
+                        <div id="stat-warning" class="text-base font-extrabold text-amber-700">-</div>
+                        <div class="text-[10px] font-semibold text-amber-600">Peringatan</div>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                        <div id="stat-submitted" class="text-base font-extrabold text-emerald-700">-</div>
+                        <div class="text-[10px] font-semibold text-emerald-600">Submit</div>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-2">
+                        <div id="stat-unblocked" class="text-base font-extrabold text-blue-700">-</div>
+                        <div class="text-[10px] font-semibold text-blue-600">Dibuka</div>
+                    </div>
+                </div>
+
+                <!-- Daftar Perangkat Terblokir (Buka Blokir Jarak Jauh 1-Klik) -->
+                <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-xs font-bold text-slate-800">Perangkat Sedang Terblokir di Server</h2>
+                        <button type="button" onclick="loadProctorDashboardData()" class="text-[11px] font-bold text-blue-600 hover:underline">
+                            Muat Ulang
+                        </button>
+                    </div>
+                    <div id="proctor-blocked-list" class="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar text-xs">
+                        <p class="text-slate-500 text-center py-2">Memuat data server...</p>
+                    </div>
+                </div>
+
+                <!-- Log Terbaru -->
+                <div class="border border-slate-200 rounded-xl p-3 bg-white">
+                    <h2 class="text-xs font-bold text-slate-800 mb-2">Aktivitas Terbaru</h2>
+                    <div id="proctor-logs-list" class="space-y-1 max-h-36 overflow-y-auto custom-scrollbar text-[11px]"></div>
+                </div>
+
+                <!-- Utilitas Perangkat Lokal & Generator PIN -->
+                <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold text-slate-800">Reset Status Perangkat Ini</div>
+                            <div class="text-[10px] text-slate-500">Hapus kunci pelanggaran lokal &amp; status submit di HP ini.</div>
+                        </div>
+                        <button type="button" onclick="resetLocalDeviceFromDashboard()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shrink-0">
+                            Reset Lokal
+                        </button>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-200">
+                        <div class="text-xs font-bold text-slate-800 mb-1">Generator Hash PIN Baru</div>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="new-pin-gen-input" placeholder="Ketik PIN baru (min 4 angka)" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <button type="button" onclick="generatePinHashUI()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">
+                                Buat Hash
+                            </button>
+                        </div>
+                        <div id="new-pin-gen-result" class="hidden mt-1.5 p-2 bg-slate-900 text-emerald-300 font-mono text-[10px] rounded-lg break-all select-all"></div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="closeProctorDialog()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 rounded-lg text-xs">
+                    Tutup Panel Proktor
+                </button>
+            </div>
         </div>
-    </div>
+    </dialog>
 
 
     <!-- ========================================== -->
-    <!-- 8. LOGIKA JAVASCRIPT CBT ANTI-CHEAT MOBILE -->
+    <!-- 10. LOGIKA JAVASCRIPT CBT ANTI-CHEAT v4.0  -->
     <!-- ========================================== -->
     <script>
         // --- KONFIGURASI SISTEM ---
         const SHEET_ID = '1JCSHxgRl2IsKgXg2Y5kz0oQH309YUeZzLF-Es0cBOJs';
         const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
-        
-        // URL Web App dari Google Apps Script Anda
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzg840s9CYK3PgYJ9-FGzqyFfg6rY8alS6Hr8Gz53V9dGJqLK4Mpa_4b13HuMHsrEpIBA/exec'; 
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzg840s9CYK3PgYJ9-FGzqyFfg6rY8alS6Hr8Gz53V9dGJqLK4Mpa_4b13HuMHsrEpIBA/exec';
 
         const MAX_VIOLATIONS = 3;
         const PROCTOR_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
         const HASH_SALT = '_cbt_sman1_salt';
+        const PENDING_SYNC_KEY = 'cbt_pending_sync_queue';
 
-        // Selisih waktu server vs lokal perangkat (dalam milidetik)
         let serverTimeOffsetMs = 0;
         let isServerTimeSynced = false;
 
@@ -436,56 +626,81 @@
             return Date.now() + serverTimeOffsetMs;
         }
 
-        // --- SINKRONISASI JAM INTERNET (ANTI JAM HP SISWA SALAH / DIMANIPULASI) ---
-        async function syncServerClock() {
-            const syncBadge = document.getElementById('time-sync-badge');
-            const endpoints = [
-                window.location.origin + '/?_time_ping=' + Date.now(),
-                'https://worldtimeapi.org/api/timezone/Asia/Jakarta',
-                'https://timeapi.io/api/Time/current/zone?timeZone=Asia/Jakarta'
-            ];
+        function applyServerTimeSample(srvMs, rttMs = 0) {
+            if (!srvMs || isNaN(srvMs) || srvMs < 1700000000000) return;
+            const adjusted = srvMs + Math.round(rttMs / 2);
+            serverTimeOffsetMs = adjusted - Date.now();
+            isServerTimeSynced = true;
+            updateSyncBadgeUI(true);
+        }
 
-            // 1. Coba ambil HTTP Date header dari origin sendiri (paling cepat & akurat)
+        function createTimeoutSignal(ms) {
+            if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+                return AbortSignal.timeout(ms);
+            }
+            const c = new AbortController();
+            setTimeout(() => c.abort(), ms);
+            return c.signal;
+        }
+
+        // --- SINKRONISASI JAM SERVER (PARALEL & CEPAT) ---
+        async function syncServerClock() {
+            // 1. Prioritas: Cek HTTP Date dari origin sendiri jika via http(s)
             try {
                 if (window.location.protocol.startsWith('http')) {
                     const t0 = Date.now();
-                    const res = await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
+                    const pingUrl = new URL(window.location.href);
+                    pingUrl.searchParams.set('_time_ping', String(t0));
+                    const res = await fetch(pingUrl.toString(), {
+                        method: 'HEAD',
+                        cache: 'no-store',
+                        signal: createTimeoutSignal(2500)
+                    });
                     const t1 = Date.now();
                     const dateHdr = res.headers.get('Date');
                     if (dateHdr) {
-                        const srvMs = new Date(dateHdr).getTime() + Math.round((t1 - t0) / 2);
-                        if (!isNaN(srvMs) && srvMs > 1700000000000) {
-                            serverTimeOffsetMs = srvMs - Date.now();
-                            isServerTimeSynced = true;
-                            updateSyncBadgeUI(true);
-                            return;
-                        }
+                        applyServerTimeSample(new Date(dateHdr).getTime(), t1 - t0);
+                        if (isServerTimeSynced) return;
                     }
                 }
             } catch (e) {}
 
-            // 2. Fallback ke Public Time API (WIB / Asia/Jakarta) jika dibuka dari file:// atau header diblokir
-            for (let i = 1; i < endpoints.length; i++) {
+            // 2. Coba ambil serverTimeMs langsung dari Google Apps Script (anti-blokir firewall sekolah)
+            if (APPS_SCRIPT_URL) {
                 try {
-                    const controller = new AbortController();
-                    const timer = setTimeout(() => controller.abort(), 3500);
                     const t0 = Date.now();
-                    const res = await fetch(endpoints[i], { cache: 'no-store', signal: controller.signal });
+                    const res = await fetch(`${APPS_SCRIPT_URL}?action=ready&_t=${t0}`, {
+                        cache: 'no-store',
+                        signal: createTimeoutSignal(3500)
+                    });
                     const t1 = Date.now();
-                    clearTimeout(timer);
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (json && json.serverTimeMs) {
+                            applyServerTimeSample(Number(json.serverTimeMs), t1 - t0);
+                            if (isServerTimeSynced) return;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            // 3. Fallback ke Public Time API
+            const timeApis = [
+                'https://worldtimeapi.org/api/timezone/Asia/Jakarta',
+                'https://timeapi.io/api/Time/current/zone?timeZone=Asia/Jakarta'
+            ];
+            for (const apiUrl of timeApis) {
+                try {
+                    const t0 = Date.now();
+                    const res = await fetch(apiUrl, { cache: 'no-store', signal: createTimeoutSignal(2500) });
+                    const t1 = Date.now();
                     if (res.ok) {
                         const json = await res.json();
                         const isoStr = json.datetime || json.dateTime;
                         if (isoStr) {
-                            // Jika timeapi.io tanpa offset, tambahkan +07:00
-                            const normalizedIso = (isoStr.includes('+') || isoStr.endsWith('Z')) ? isoStr : (isoStr + '+07:00');
-                            const srvMs = new Date(normalizedIso).getTime() + Math.round((t1 - t0) / 2);
-                            if (!isNaN(srvMs) && srvMs > 1700000000000) {
-                                serverTimeOffsetMs = srvMs - Date.now();
-                                isServerTimeSynced = true;
-                                updateSyncBadgeUI(true);
-                                return;
-                            }
+                            const normalizedIso = (isoStr.includes('+') || isoStr.endsWith('Z')) ? isoStr : `${isoStr}+07:00`;
+                            applyServerTimeSample(new Date(normalizedIso).getTime(), t1 - t0);
+                            if (isServerTimeSynced) return;
                         }
                     }
                 } catch (e) {}
@@ -500,23 +715,22 @@
             const driftMinutes = Math.round(Math.abs(serverTimeOffsetMs) / 60000);
             if (synced) {
                 if (driftMinutes >= 2) {
-                    badge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300";
-                    badge.innerText = `Jam HP dikoreksi (${driftMinutes}m)`;
+                    badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300';
+                    badge.textContent = `Jam HP dikoreksi (${driftMinutes}m)`;
                 } else {
-                    badge.className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200";
-                    badge.innerText = "Jam Sinkron";
+                    badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    badge.textContent = 'Jam Sinkron';
                 }
             } else {
-                badge.className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-500";
-                badge.innerText = "Jam Perangkat";
+                badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-500';
+                badge.textContent = 'Jam Perangkat';
             }
         }
 
         // --- KRIPTOGRAFI HASH SHA-256 ---
         async function computeSha256(str) {
             if (window.crypto && window.crypto.subtle) {
-                const encoder = new TextEncoder();
-                const data = encoder.encode(str);
+                const data = new TextEncoder().encode(str);
                 const hashBuffer = await crypto.subtle.digest('SHA-256', data);
                 return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
             }
@@ -552,27 +766,23 @@
         }
 
         async function verifyProctorPin(enteredPin) {
-            const input = (enteredPin || '').trim();
-            const target = (PROCTOR_PIN_HASH || '').trim().toLowerCase();
+            const input = String(enteredPin || '').trim();
+            const target = String(PROCTOR_PIN_HASH || '').trim().toLowerCase();
             if (!input || !target) return false;
-            if (input.toLowerCase() === target) return true;
+            // PENTING: Hanya bandingkan hasil hash dari input plaintext (cegah paste hash langsung)
             const saltedHash = await computeSha256(input + HASH_SALT);
             if (saltedHash.toLowerCase() === target) return true;
             const rawHash = await computeSha256(input);
-            if (rawHash.toLowerCase() === target) return true;
-            return false;
+            return rawHash.toLowerCase() === target;
         }
 
         window.generateNewPinHash = async function(newPin) {
-            const salted = await computeSha256(newPin + HASH_SALT);
-            const raw = await computeSha256(newPin);
-            console.log(`=== GENERATOR HASH UNTUK PIN: ${newPin} ===`);
-            console.log(`1. Hash Rekomendasi (Ber-salt):\n'${salted}'`);
-            console.log(`2. Hash Standar (Murni):\n'${raw}'`);
+            const salted = await computeSha256(String(newPin).trim() + HASH_SALT);
+            console.log(`Hash PIN (ber-salt): ${salted}`);
             return salted;
         };
 
-        // --- DEVICE FINGERPRINTING & ID PERANGKAT ---
+        // --- DEVICE ID UNIK (ANTI-BENTROK HP TIPE SAMA) ---
         function generateHardwareSignature() {
             const raw = [
                 navigator.userAgent,
@@ -580,57 +790,234 @@
                 screen.width + 'x' + screen.height,
                 screen.colorDepth,
                 new Date().getTimezoneOffset(),
-                navigator.hardwareConcurrency || 'na',
-                navigator.platform || 'na'
+                navigator.hardwareConcurrency || 'na'
             ].join('|');
             let hash = 0;
             for (let i = 0; i < raw.length; i++) {
                 hash = ((hash << 5) - hash) + raw.charCodeAt(i);
                 hash |= 0;
             }
-            return Math.abs(hash).toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+            return Math.abs(hash).toString(36).toUpperCase().padStart(4, '0').slice(0, 4);
+        }
+
+        function generateRandomSuffix() {
+            if (window.crypto && window.crypto.getRandomValues) {
+                const buf = new Uint8Array(3);
+                crypto.getRandomValues(buf);
+                return Array.from(buf).map(b => b.toString(36).toUpperCase().padStart(2, '0')).join('').slice(0, 4);
+            }
+            return Math.random().toString(36).toUpperCase().slice(2, 6).padEnd(4, '0');
         }
 
         function getDeviceId() {
-            const hwSig = generateHardwareSignature();
-            let id = null;
-            try { id = localStorage.getItem('cbt_device_id'); } catch(e) {}
-            if (!id) {
-                id = 'DEV-' + hwSig;
-                try { localStorage.setItem('cbt_device_id', id); } catch(e) {}
-            }
+            try {
+                const existing = localStorage.getItem('cbt_device_id');
+                if (existing) return existing;
+            } catch (e) {}
+            const id = `DEV-${generateHardwareSignature()}-${generateRandomSuffix()}`;
+            try { localStorage.setItem('cbt_device_id', id); } catch (e) {}
             return id;
         }
         const DEVICE_ID = getDeviceId();
 
-        // --- SINKRONISASI BACKEND (GOOGLE APPS SCRIPT) ---
-        function syncViolationToBackend(count, reason) {
-            if (!APPS_SCRIPT_URL) return;
-            try {
-                const examName = selectedExam ? selectedExam.name : 'Ujian CBT';
-                const examGrade = (selectedExam && selectedExam.grade) ? selectedExam.grade : 'SEMUA';
-                const url = `${APPS_SCRIPT_URL}?action=logViolation&deviceId=${encodeURIComponent(DEVICE_ID)}&examName=${encodeURIComponent(examName)}&grade=${encodeURIComponent(examGrade)}&count=${count}&reason=${encodeURIComponent(reason)}&_t=${Date.now()}`;
-                fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
-            } catch(e) {}
+        function getStudentIdentity() {
+            const el = document.getElementById('student-identity-input');
+            const val = el ? el.value.trim() : '';
+            if (val) return val;
+            try { return localStorage.getItem('cbt_student_identity') || '-'; } catch (e) { return '-'; }
         }
 
-        function syncUnblockToBackend() {
-            if (!APPS_SCRIPT_URL || !selectedExam) return;
+        // --- STABLE EXAM KEY & IN-MEMORY STATE CACHE ---
+        const examStatesCache = new Map();
+
+        function computeStableExamKey(grade, name) {
+            const base = `${String(grade || 'SEMUA').trim().toUpperCase()}|${String(name || '').trim().toLowerCase()}`;
+            let hash = 2166136261;
+            for (let i = 0; i < base.length; i++) {
+                hash ^= base.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return `cbt_exam_${(hash >>> 0).toString(36)}`;
+        }
+
+        function readExamState(exam) {
+            if (!exam) return { violationCount: 0, violationLogs: [], isBlocked: false, submittedAt: null };
+            if (examStatesCache.has(exam.storageKey)) {
+                return examStatesCache.get(exam.storageKey);
+            }
+            let state = { violationCount: 0, violationLogs: [], isBlocked: false, submittedAt: null };
             try {
-                const examGrade = selectedExam.grade || 'SEMUA';
-                const url = `${APPS_SCRIPT_URL}?action=unblockDevice&deviceId=${encodeURIComponent(DEVICE_ID)}&examName=${encodeURIComponent(selectedExam.name)}&grade=${encodeURIComponent(examGrade)}&_t=${Date.now()}`;
-                fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
-            } catch(e) {}
+                let raw = localStorage.getItem(exam.storageKey);
+                // Migrasi otomatis dari kunci berbasis indeks lama jika ada
+                if (!raw && exam.legacyStorageKey) {
+                    const legacyRaw = localStorage.getItem(exam.legacyStorageKey);
+                    if (legacyRaw) {
+                        raw = legacyRaw;
+                        localStorage.setItem(exam.storageKey, legacyRaw);
+                        localStorage.removeItem(exam.legacyStorageKey);
+                    }
+                }
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = {
+                        violationCount: Number(parsed.violationCount) || 0,
+                        violationLogs: Array.isArray(parsed.violationLogs) ? parsed.violationLogs : [],
+                        isBlocked: Boolean(parsed.isBlocked) || (Number(parsed.violationCount) >= MAX_VIOLATIONS),
+                        timestamp: parsed.timestamp || '',
+                        submittedAt: parsed.submittedAt || null
+                    };
+                }
+            } catch (e) {}
+            examStatesCache.set(exam.storageKey, state);
+            return state;
+        }
+
+        function writeExamState(exam, partialState) {
+            if (!exam) return;
+            const prev = readExamState(exam);
+            const next = {
+                ...prev,
+                ...partialState,
+                timestamp: partialState.timestamp ?? new Date(getAccurateNow()).toLocaleTimeString('id-ID')
+            };
+            examStatesCache.set(exam.storageKey, next);
+            try { localStorage.setItem(exam.storageKey, JSON.stringify(next)); } catch (e) {}
+        }
+
+        function clearExamState(exam) {
+            if (!exam) return;
+            examStatesCache.delete(exam.storageKey);
+            try {
+                localStorage.removeItem(exam.storageKey);
+                if (exam.legacyStorageKey) localStorage.removeItem(exam.legacyStorageKey);
+            } catch (e) {}
+        }
+
+        // --- SINKRONISASI BACKEND & ANTREAN OFFLINE ---
+        async function callBackendApi(paramsObj, timeoutMs = 5000) {
+            if (!APPS_SCRIPT_URL) return null;
+            const url = new URL(APPS_SCRIPT_URL);
+            for (const [k, v] of Object.entries(paramsObj)) {
+                if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+            }
+            url.searchParams.set('_t', String(Date.now()));
+
+            const t0 = Date.now();
+            const res = await fetch(url.toString(), {
+                cache: 'no-store',
+                signal: createTimeoutSignal(timeoutMs)
+            });
+            const t1 = Date.now();
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (data && data.serverTimeMs) {
+                applyServerTimeSample(Number(data.serverTimeMs), t1 - t0);
+            }
+            return data;
+        }
+
+        function enqueuePendingSync(payload) {
+            try {
+                const raw = localStorage.getItem(PENDING_SYNC_KEY);
+                const queue = raw ? JSON.parse(raw) : [];
+                queue.push(payload);
+                localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(queue.slice(-25)));
+            } catch (e) {}
+        }
+
+        async function flushPendingSyncQueue() {
+            if (!APPS_SCRIPT_URL || !navigator.onLine) return;
+            let queue = [];
+            try {
+                const raw = localStorage.getItem(PENDING_SYNC_KEY);
+                if (!raw) return;
+                queue = JSON.parse(raw);
+            } catch (e) { return; }
+            if (!Array.isArray(queue) || queue.length === 0) return;
+
+            const remaining = [];
+            for (const item of queue) {
+                try {
+                    const res = await callBackendApi(item, 4500);
+                    if (!res || res.status === 'error') {
+                        remaining.push(item);
+                    }
+                } catch (e) {
+                    remaining.push(item);
+                }
+            }
+            try {
+                if (remaining.length > 0) {
+                    localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(remaining));
+                } else {
+                    localStorage.removeItem(PENDING_SYNC_KEY);
+                }
+            } catch (e) {}
+        }
+        window.addEventListener('online', flushPendingSyncQueue);
+
+        function syncViolationToBackend(count, reason) {
+            if (!APPS_SCRIPT_URL || !selectedExam) return;
+            const payload = {
+                action: 'logViolation',
+                deviceId: DEVICE_ID,
+                examName: selectedExam.name,
+                grade: selectedExam.grade || 'SEMUA',
+                count: count,
+                reason: reason,
+                studentInfo: getStudentIdentity()
+            };
+            callBackendApi(payload, 5000).catch(() => {
+                enqueuePendingSync(payload);
+            });
+        }
+
+        function syncSubmitToBackend(exam) {
+            if (!APPS_SCRIPT_URL || !exam) return;
+            const payload = {
+                action: 'logSubmit',
+                deviceId: DEVICE_ID,
+                examName: exam.name,
+                grade: exam.grade || 'SEMUA',
+                studentInfo: getStudentIdentity()
+            };
+            callBackendApi(payload, 5000).catch(() => {
+                enqueuePendingSync(payload);
+            });
+        }
+
+        async function syncUnblockToBackend(examName, grade, pin, mode, targetDeviceId = DEVICE_ID) {
+            if (!APPS_SCRIPT_URL) return { ok: true, offline: true };
+            try {
+                const data = await callBackendApi({
+                    action: 'unblockDevice',
+                    deviceId: DEVICE_ID,
+                    targetDeviceId: targetDeviceId,
+                    examName: examName,
+                    grade: grade || 'SEMUA',
+                    mode: mode,
+                    pin: pin,
+                    studentInfo: getStudentIdentity()
+                }, 6000);
+                if (data && data.status === 'error') {
+                    return { ok: false, message: data.message || 'Gagal membuka blokir di server.' };
+                }
+                return { ok: true, data };
+            } catch (e) {
+                return { ok: true, offline: true };
+            }
         }
 
         async function checkServerBlockStatus(examName) {
             if (!APPS_SCRIPT_URL) return false;
             try {
-                const url = `${APPS_SCRIPT_URL}?action=checkStatus&deviceId=${encodeURIComponent(DEVICE_ID)}&examName=${encodeURIComponent(examName)}&_t=${Date.now()}`;
-                const res = await fetch(url);
-                const data = await res.json();
-                return data && data.blocked === true;
-            } catch(e) {
+                const data = await callBackendApi({
+                    action: 'checkStatus',
+                    deviceId: DEVICE_ID,
+                    examName: examName
+                }, 4000);
+                return Boolean(data && data.blocked === true);
+            } catch (e) {
                 return false;
             }
         }
@@ -642,13 +1029,16 @@
         const blockedScreen = document.getElementById('blocked-screen');
         const timeoutScreen = document.getElementById('timeout-screen');
         const submittedScreen = document.getElementById('submitted-screen');
-        const submitGraceContainerEl = document.getElementById('submit-grace-container');
+        const submitConfirmDialog = document.getElementById('submit-confirm-dialog');
+        const noticeDialog = document.getElementById('notice-dialog');
+        const proctorDialog = document.getElementById('proctor-dialog');
+
         const resumeBtn = document.getElementById('resume-btn');
         const violationCountDisplay = document.getElementById('violation-count');
         const violationProgress = document.getElementById('violation-progress');
         const warningMessageDisplay = document.getElementById('warning-message');
         const examFrame = document.getElementById('exam-frame');
-        const floatingTimer = document.getElementById('floating-timer');
+        const iframeLoadingOverlay = document.getElementById('iframe-loading-overlay');
         const timeRemainingDisplay = document.getElementById('time-remaining');
         const urgentWarningBanner = document.getElementById('urgent-warning-banner');
         const examsContainer = document.getElementById('exams-container');
@@ -659,11 +1049,12 @@
         const watermarkOverlay = document.getElementById('watermark-overlay');
         const blockedStudentInfo = document.getElementById('blocked-student-info');
         const blockedTimestamp = document.getElementById('blocked-timestamp');
-        const proctorModal = document.getElementById('proctor-modal');
         const proctorPinInput = document.getElementById('proctor-pin');
+        const proctorPinError = document.getElementById('proctor-pin-error');
 
         // --- STATE CBT ---
         let isExamActive = false;
+        let isStartingExam = false;
         let isFullscreenSupported = false;
         let violationCount = 0;
         let violationLogs = [];
@@ -675,30 +1066,51 @@
         let violationCooldown = false;
         let audioCtx = null;
         let submitGracePeriodActive = false;
-        let initialScreenWidth = window.innerWidth;
+        let isModalPausingChecks = false;
+        let lastIframeInteractionAt = 0;
+        let resizeDebounceTimer = null;
 
-        // Jam Real-time di halaman utama (selalu tampilkan dalam WIB / Asia/Jakarta)
+        // State Proktor & Rate Limiting PIN
+        let proctorContext = 'home'; // 'home' | 'blocked'
+        let activeProctorPin = '';
+        let pinFailCount = 0;
+        let pinLockedUntil = 0;
+
+        // Jam Real-time WIB
         setInterval(() => {
             const now = new Date(getAccurateNow());
             try {
-                currentTimeClock.innerText = now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB';
+                currentTimeClock.textContent = now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB';
             } catch (e) {
-                currentTimeClock.innerText = now.toLocaleTimeString('id-ID') + ' WIB';
+                currentTimeClock.textContent = now.toLocaleTimeString('id-ID') + ' WIB';
             }
         }, 1000);
 
-        // --- KONVERSI WAKTU KE ZONA WIB (UTC+7) AGAR KEBAL ZONA WAKTU HP SISWA ---
+        // --- DIALOG NOTIFIKASI AMAN (PENGGANTI ALERT) ---
+        function showNoticeDialog(title, message) {
+            const titleEl = document.getElementById('notice-dialog-title');
+            const bodyEl = document.getElementById('notice-dialog-body');
+            if (titleEl) titleEl.textContent = title || 'Informasi';
+            if (bodyEl) bodyEl.textContent = message || '';
+            if (noticeDialog && typeof noticeDialog.showModal === 'function') {
+                if (!noticeDialog.open) noticeDialog.showModal();
+            } else {
+                alert(message);
+            }
+        }
+
+        // --- KONVERSI WAKTU WIB (UTC+7) ---
         function buildWibTimestamp(year, monthZeroBased, day, hour, minute, second) {
-            // Bangun ISO string dengan eksplisit +07:00 (WIB) sehingga zona waktu HP siswa (WITA/WIT/UTC) tidak menggeser jam ujian
+            if (monthZeroBased < 0 || monthZeroBased > 11 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+                return 0;
+            }
             const pad = (n) => String(n).padStart(2, '0');
             const iso = `${year}-${pad(monthZeroBased + 1)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}+07:00`;
             const parsed = new Date(iso).getTime();
-            if (!isNaN(parsed) && parsed > 0) return parsed;
-            return new Date(year, monthZeroBased, day, hour, minute, second).getTime();
+            return (!isNaN(parsed) && parsed > 0) ? parsed : 0;
         }
 
         function getTodayWibParts() {
-            // Ambil tahun, bulan, tanggal hari ini menurut WIB (UTC+7)
             const wibDate = new Date(getAccurateNow() + (7 * 3600 * 1000));
             return {
                 year: wibDate.getUTCFullYear(),
@@ -707,58 +1119,68 @@
             };
         }
 
-        // --- PARSER TANGGAL & JAM UNIVERSAL (MENDUKUNG FORMAT INDONESIA & SPREADSHEET) ---
         function parseStringDateFlexible(rawStr) {
             if (!rawStr) return 0;
-            const s = String(rawStr).trim().replace(/\s+/g, ' ');
+            let s = String(rawStr).trim().replace(/\s+/g, ' ').replace(/\s*WIB$/i, '');
 
-            // 1. Format Indonesia / Eropa: DD/MM/YYYY [HH:mm[:ss]] atau DD-MM-YYYY [HH.mm[.ss]]
+            let ampm = null;
+            const ampmMatch = s.match(/\s+(AM|PM)$/i);
+            if (ampmMatch) {
+                ampm = ampmMatch[1].toUpperCase();
+                s = s.slice(0, -ampmMatch[0].length).trim();
+            }
+
+            const applyAmPm = (h) => {
+                if (!ampm) return h;
+                if (ampm === 'PM' && h < 12) return h + 12;
+                if (ampm === 'AM' && h === 12) return 0;
+                return h;
+            };
+
+            // 1. DD/MM/YYYY [HH:mm[:ss]]
             const idMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[\s,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/);
             if (idMatch) {
-                let first = parseInt(idMatch[1], 10);
-                let second = parseInt(idMatch[2], 10);
+                const first = parseInt(idMatch[1], 10);
+                const second = parseInt(idMatch[2], 10);
                 const year = parseInt(idMatch[3], 10);
-                const hour = idMatch[4] ? parseInt(idMatch[4], 10) : 0;
+                const hour = applyAmPm(idMatch[4] ? parseInt(idMatch[4], 10) : 0);
                 const minute = idMatch[5] ? parseInt(idMatch[5], 10) : 0;
-                const secondSec = idMatch[6] ? parseInt(idMatch[6], 10) : 0;
+                const sec = idMatch[6] ? parseInt(idMatch[6], 10) : 0;
 
-                // Deteksi cerdas DD/MM/YYYY vs MM/DD/YYYY (jika second > 12 berarti format US MM/DD/YYYY)
                 let day = first;
                 let month = second - 1;
                 if (second > 12 && first <= 12) {
                     month = first - 1;
                     day = second;
                 }
-
-                const dt = buildWibTimestamp(year, month, day, hour, minute, secondSec);
-                if (!isNaN(dt) && dt > 0) return dt;
+                const dt = buildWibTimestamp(year, month, day, hour, minute, sec);
+                if (dt > 0) return dt;
             }
 
-            // 2. Format ISO: YYYY-MM-DD [HH:mm[:ss]] atau YYYY/MM/DD [HH:mm[:ss]]
+            // 2. YYYY-MM-DD [HH:mm[:ss]]
             const isoMatch = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[\s,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/);
             if (isoMatch) {
                 const year = parseInt(isoMatch[1], 10);
                 const month = parseInt(isoMatch[2], 10) - 1;
                 const day = parseInt(isoMatch[3], 10);
-                const hour = isoMatch[4] ? parseInt(isoMatch[4], 10) : 0;
+                const hour = applyAmPm(isoMatch[4] ? parseInt(isoMatch[4], 10) : 0);
                 const minute = isoMatch[5] ? parseInt(isoMatch[5], 10) : 0;
-                const secondSec = isoMatch[6] ? parseInt(isoMatch[6], 10) : 0;
-                const dt = buildWibTimestamp(year, month, day, hour, minute, secondSec);
-                if (!isNaN(dt) && dt > 0) return dt;
+                const sec = isoMatch[6] ? parseInt(isoMatch[6], 10) : 0;
+                const dt = buildWibTimestamp(year, month, day, hour, minute, sec);
+                if (dt > 0) return dt;
             }
 
-            // 3. Format Hanya Jam (misal: "08:00" atau "10:30:00" atau "08.00") -> Tempelkan ke tanggal hari ini (WIB)
+            // 3. Hanya Jam (08:00 / 08.00 / 13:30:00)
             const timeOnlyMatch = s.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/);
             if (timeOnlyMatch) {
                 const today = getTodayWibParts();
-                const hour = parseInt(timeOnlyMatch[1], 10);
+                const hour = applyAmPm(parseInt(timeOnlyMatch[1], 10));
                 const minute = parseInt(timeOnlyMatch[2], 10);
-                const secondSec = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
-                const dt = buildWibTimestamp(today.year, today.month, today.day, hour, minute, secondSec);
-                if (!isNaN(dt) && dt > 0) return dt;
+                const sec = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
+                const dt = buildWibTimestamp(today.year, today.month, today.day, hour, minute, sec);
+                if (dt > 0) return dt;
             }
 
-            // 4. Fallback standar JavaScript Date
             const nativeParsed = new Date(s).getTime();
             return (!isNaN(nativeParsed) && nativeParsed > 0) ? nativeParsed : 0;
         }
@@ -766,13 +1188,11 @@
         function parseGoogleDate(cell) {
             if (!cell) return 0;
 
-            // Prioritas 1: Format bawaan Google Visualization API: "Date(2026,11,1,8,0,0)"
-            // Format ini paling kebal terhadap perbedaan Locale (US/ID) karena angka tahun, bulan, tanggal terpisah!
             if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
                 const nums = cell.v.match(/\d+/g);
                 if (nums && nums.length >= 3) {
                     const year = parseInt(nums[0], 10);
-                    const month = parseInt(nums[1], 10); // Google gviz sudah 0-indexed untuk bulan
+                    const month = parseInt(nums[1], 10);
                     const day = parseInt(nums[2], 10);
                     const hour = nums[3] ? parseInt(nums[3], 10) : 0;
                     const minute = nums[4] ? parseInt(nums[4], 10) : 0;
@@ -786,54 +1206,69 @@
                 }
             }
 
-            // Prioritas 2: Parsing teks terformat (cell.f)
             if (cell.f) {
                 const parsedF = parseStringDateFlexible(cell.f);
                 if (parsedF > 0) return parsedF;
             }
-
-            // Prioritas 3: Parsing nilai mentah (cell.v)
             if (cell.v !== null && cell.v !== undefined) {
                 const parsedV = parseStringDateFlexible(cell.v);
                 if (parsedV > 0) return parsedV;
             }
-
             return 0;
         }
 
-        // --- 1. SINKRONISASI DATA DARI SPREADSHEET (JSONP + FETCH HYBRID) ---
-        function fetchExamData() {
-            examsContainer.innerHTML = `
-                <div class="text-center py-6 text-slate-500 animate-pulse text-sm">
-                    ⏳ Menghubungkan ke jadwal ujian sekolah...
-                </div>
-            `;
+        // --- 1. SINKRONISASI DATA DARI SPREADSHEET (AMAN & TANPA LEAK) ---
+        let activeJsonpCallback = null;
 
-            const callbackName = 'gvizCallback_' + Math.floor(Math.random() * 100000);
+        function fetchExamData(manualRefresh = false) {
+            const cacheBadge = document.getElementById('cache-notice-badge');
+            if (cacheBadge) cacheBadge.classList.add('hidden');
+
+            const refreshBtn = document.getElementById('refresh-schedule-btn');
+            if (refreshBtn && manualRefresh) refreshBtn.classList.add('animate-spin');
+
+            const loadingBox = document.createElement('div');
+            loadingBox.className = 'text-center py-6 text-slate-500 animate-pulse text-sm';
+            loadingBox.textContent = '⏳ Menghubungkan ke jadwal ujian sekolah...';
+            examsContainer.replaceChildren(loadingBox);
+
+            if (activeJsonpCallback && window[activeJsonpCallback]) {
+                window[activeJsonpCallback] = () => {};
+            }
+
+            const callbackName = 'gvizCallback_' + Math.floor(Math.random() * 1000000);
+            activeJsonpCallback = callbackName;
             const scriptId = 'gviz-jsonp-script';
 
             const oldScript = document.getElementById(scriptId);
             if (oldScript) oldScript.remove();
 
-            let hasLoaded = false;
-            const timeoutTimer = setTimeout(() => {
-                if (!hasLoaded) {
-                    hasLoaded = true;
-                    tryFetchFallback();
+            let hasSettled = false;
+            const cleanup = () => {
+                if (refreshBtn) refreshBtn.classList.remove('animate-spin');
+                if (window[callbackName]) {
+                    try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
                 }
-            }, 6000);
+            };
+
+            const timeoutTimer = setTimeout(() => {
+                if (hasSettled) return;
+                hasSettled = true;
+                cleanup();
+                tryFetchFallback();
+            }, 5500);
 
             window[callbackName] = function(data) {
-                if (hasLoaded) return;
-                hasLoaded = true;
+                if (hasSettled) return;
+                hasSettled = true;
                 clearTimeout(timeoutTimer);
-                try { delete window[callbackName]; } catch(e) {}
-                
+                cleanup();
+
                 try {
                     processSpreadsheetData(data);
-                } catch(err) {
-                    console.error("Gagal memproses data spreadsheet:", err);
-                    showFetchError("Format data di Spreadsheet tidak sesuai atau kolom kosong.");
+                } catch (err) {
+                    console.error('Gagal memproses data spreadsheet:', err);
+                    showFetchError(err && err.message ? err.message : 'Format data di Spreadsheet tidak sesuai.');
                 }
             };
 
@@ -841,37 +1276,45 @@
             script.id = scriptId;
             script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=responseHandler:${callbackName}&_t=${Date.now()}`;
             script.onerror = function() {
-                if (hasLoaded) return;
-                hasLoaded = true;
+                if (hasSettled) return;
+                hasSettled = true;
                 clearTimeout(timeoutTimer);
+                cleanup();
                 tryFetchFallback();
             };
             document.body.appendChild(script);
         }
 
         async function tryFetchFallback() {
+            const refreshBtn = document.getElementById('refresh-schedule-btn');
             try {
-                const response = await fetch(SHEET_URL, { cache: 'no-store' });
+                const t0 = Date.now();
+                const response = await fetch(SHEET_URL, {
+                    cache: 'no-store',
+                    signal: createTimeoutSignal(6000)
+                });
+                const t1 = Date.now();
                 const serverDateHdr = response.headers.get('Date');
                 if (serverDateHdr) {
-                    const srvMs = new Date(serverDateHdr).getTime();
-                    if (!isNaN(srvMs)) {
-                        serverTimeOffsetMs = srvMs - Date.now();
-                        isServerTimeSynced = true;
-                        updateSyncBadgeUI(true);
-                    }
+                    applyServerTimeSample(new Date(serverDateHdr).getTime(), t1 - t0);
                 }
                 const text = await response.text();
-                const jsonString = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
-                const data = JSON.parse(jsonString);
+                const startIdx = text.indexOf('{');
+                const endIdx = text.lastIndexOf('}');
+                if (startIdx === -1 || endIdx <= startIdx) {
+                    throw new Error('Spreadsheet belum dibagikan publik atau respons tidak valid.');
+                }
+                const data = JSON.parse(text.slice(startIdx, endIdx + 1));
                 processSpreadsheetData(data);
             } catch (err) {
-                console.error("Fallback fetch gagal:", err);
-                showFetchError("Pastikan koneksi internet aktif dan Spreadsheet dapat diakses publik.");
+                console.error('Fallback fetch gagal:', err);
+                showFetchError('Pastikan koneksi internet aktif dan Spreadsheet dapat diakses publik.');
+            } finally {
+                if (refreshBtn) refreshBtn.classList.remove('animate-spin');
             }
         }
 
-        // --- PENGELOLAAN FILTER JENJANG (KELAS X, XI, XII) ---
+        // --- FILTER JENJANG ---
         let currentGradeFilter = 'ALL';
 
         function initGradeFilter() {
@@ -885,28 +1328,25 @@
                     if (['ALL', 'X', 'XI', 'XII'].includes(saved)) {
                         currentGradeFilter = saved;
                     }
-                } catch(e) {}
+                } catch (e) {}
             }
             updateGradeTabsUI();
         }
 
         function setGradeFilter(grade) {
             currentGradeFilter = grade;
-            try { localStorage.setItem('cbt_selected_grade', grade); } catch(e) {}
+            try { localStorage.setItem('cbt_selected_grade', grade); } catch (e) {}
             updateGradeTabsUI();
             applyGradeFilter();
         }
 
         function updateGradeTabsUI() {
-            const tabs = ['ALL', 'X', 'XI', 'XII'];
-            tabs.forEach(t => {
+            ['ALL', 'X', 'XI', 'XII'].forEach(t => {
                 const el = document.getElementById(`tab-grade-${t}`);
                 if (!el) return;
-                if (t === currentGradeFilter) {
-                    el.className = "grade-tab px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-blue-600 text-white";
-                } else {
-                    el.className = "grade-tab px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200";
-                }
+                el.className = (t === currentGradeFilter)
+                    ? 'grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all shadow-sm bg-blue-600 text-white'
+                    : 'grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200';
             });
         }
 
@@ -916,21 +1356,13 @@
                 const card = document.getElementById(`exam-card-${exam.id}`);
                 if (!card) return;
                 const match = (currentGradeFilter === 'ALL') || (exam.grade === 'SEMUA') || (exam.grade === currentGradeFilter);
-                if (match) {
-                    card.classList.remove('hidden');
-                    visibleCount++;
-                } else {
-                    card.classList.add('hidden');
-                }
+                card.classList.toggle('hidden', !match);
+                if (match) visibleCount++;
             });
 
             const emptyEl = document.getElementById('empty-grade-msg');
             if (emptyEl) {
-                if (visibleCount === 0 && examsList.length > 0) {
-                    emptyEl.classList.remove('hidden');
-                } else {
-                    emptyEl.classList.add('hidden');
-                }
+                emptyEl.classList.toggle('hidden', !(visibleCount === 0 && examsList.length > 0));
             }
         }
 
@@ -944,11 +1376,28 @@
             return str;
         }
 
-        function processSpreadsheetData(data) {
-            if (!data || !data.table || !data.table.rows || data.table.rows.length === 0) {
-                throw new Error("Spreadsheet kosong");
+        function normalizeSafeExamUrl(rawUrl) {
+            try {
+                const u = new URL(String(rawUrl).trim());
+                if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+                if (!u.searchParams.has('embedded')) {
+                    u.searchParams.set('embedded', 'true');
+                }
+                return u.toString();
+            } catch (e) {
+                return '';
             }
-            
+        }
+
+        function processSpreadsheetData(data) {
+            if (data && data.status === 'error') {
+                const msg = (data.errors && data.errors[0] && data.errors[0].detailed_message) || 'Akses Spreadsheet ditolak.';
+                throw new Error(msg);
+            }
+            if (!data || !data.table || !data.table.rows || data.table.rows.length === 0) {
+                throw new Error('Spreadsheet jadwal masih kosong.');
+            }
+
             const rows = data.table.rows;
             examsList = [];
 
@@ -958,22 +1407,22 @@
 
                 let grade = 'SEMUA';
                 let name = '';
-                let link = '';
+                let rawLink = '';
                 let startCell = null;
                 let endCell = null;
 
                 const col1Val = (row[1] && row[1].v) ? String(row[1].v).trim() : '';
                 const col2Val = (row[2] && row[2].v) ? String(row[2].v).trim() : '';
 
-                if (col2Val.startsWith('http')) {
+                if (/^https?:\/\//i.test(col2Val)) {
                     grade = normalizeGrade(row[0] ? (row[0].f || row[0].v) : '');
                     name = col1Val;
-                    link = col2Val;
+                    rawLink = col2Val;
                     startCell = row[3];
                     endCell = row[4];
-                } else if (col1Val.startsWith('http')) {
+                } else if (/^https?:\/\//i.test(col1Val)) {
                     name = (row[0] && row[0].v) ? String(row[0].v).trim() : '';
-                    link = col1Val;
+                    rawLink = col1Val;
                     startCell = row[2];
                     endCell = row[3];
                     if (row[4] && (row[4].f || row[4].v)) {
@@ -983,27 +1432,30 @@
                     return;
                 }
 
+                const safeUrl = normalizeSafeExamUrl(rawLink);
+                if (!name || !safeUrl) return;
+
                 const startStr = startCell ? (startCell.f || startCell.v || '') : '';
                 const endStr = endCell ? (endCell.f || endCell.v || '') : '';
                 const startTime = parseGoogleDate(startCell);
                 const endTime = parseGoogleDate(endCell);
 
-                if (name && link) {
-                    examsList.push({
-                        id: idx,
-                        grade: grade,
-                        name: name,
-                        url: link,
-                        startStr: String(startStr),
-                        endStr: String(endStr),
-                        startTime: startTime,
-                        endTime: endTime
-                    });
-                }
+                examsList.push({
+                    id: idx,
+                    storageKey: computeStableExamKey(grade, name),
+                    legacyStorageKey: `cbt_exam_state_${idx}`,
+                    grade,
+                    name,
+                    url: safeUrl,
+                    startStr: String(startStr),
+                    endStr: String(endStr),
+                    startTime,
+                    endTime
+                });
             });
 
             if (examsList.length === 0) {
-                throw new Error("Tidak ada ujian valid");
+                throw new Error('Tidak ada baris jadwal ujian yang valid.');
             }
 
             try {
@@ -1011,7 +1463,7 @@
                     savedAt: getAccurateNow(),
                     exams: examsList
                 }));
-            } catch(e) {}
+            } catch (e) {}
 
             renderExams();
             if (checkTimeInterval) clearInterval(checkTimeInterval);
@@ -1026,9 +1478,14 @@
                     const parsedCache = JSON.parse(rawCached);
                     const cachedList = Array.isArray(parsedCache) ? parsedCache : parsedCache.exams;
                     const cacheAgeMs = parsedCache.savedAt ? (getAccurateNow() - parsedCache.savedAt) : 0;
-                    // Hanya gunakan cache jika umurnya kurang dari 6 jam agar jadwal kemarin tidak muncul
                     if (cachedList && cachedList.length > 0 && cacheAgeMs < (6 * 3600 * 1000)) {
-                        examsList = cachedList;
+                        examsList = cachedList.map(e => ({
+                            ...e,
+                            storageKey: e.storageKey || computeStableExamKey(e.grade, e.name),
+                            legacyStorageKey: e.legacyStorageKey || `cbt_exam_state_${e.id}`
+                        }));
+                        const cacheBadge = document.getElementById('cache-notice-badge');
+                        if (cacheBadge) cacheBadge.classList.remove('hidden');
                         renderExams();
                         if (checkTimeInterval) clearInterval(checkTimeInterval);
                         checkTimeInterval = setInterval(updateAllTimers, 1000);
@@ -1036,112 +1493,162 @@
                         return;
                     }
                 }
-            } catch(e) {}
+            } catch (e) {}
 
-            examsContainer.innerHTML = `
-                <div class="text-center py-5 text-red-600 bg-red-50 rounded-xl p-4 border border-red-200">
-                    <p class="font-bold text-sm">❌ Gagal memuat jadwal ujian.</p>
-                    <p class="text-xs mt-1 text-slate-600">${subMessage || 'Pastikan Spreadsheet diatur "Siapa saja yang memiliki link dapat melihat".'}</p>
-                    <button type="button" onclick="fetchExamData()" class="mt-3 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2 px-4 rounded-lg shadow transition">
-                        Coba Muat Ulang
-                    </button>
-                </div>
-            `;
+            const box = document.createElement('div');
+            box.className = 'text-center py-5 text-red-600 bg-red-50 rounded-xl p-4 border border-red-200';
+
+            const pTitle = document.createElement('p');
+            pTitle.className = 'font-bold text-sm';
+            pTitle.textContent = '❌ Gagal memuat jadwal ujian.';
+
+            const pSub = document.createElement('p');
+            pSub.className = 'text-xs mt-1 text-slate-600';
+            pSub.textContent = subMessage || 'Pastikan Spreadsheet diatur "Siapa saja yang memiliki link dapat melihat".';
+
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.className = 'mt-3 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2 px-4 rounded-lg shadow transition';
+            retryBtn.textContent = 'Coba Muat Ulang';
+            retryBtn.addEventListener('click', () => fetchExamData(true));
+
+            box.append(pTitle, pSub, retryBtn);
+            examsContainer.replaceChildren(box);
         }
 
-        // Render Kartu Ujian
-        function renderExams() {
-            examsContainer.innerHTML = '';
-
-            function getGradeBadge(grade) {
-                if (grade === 'X') return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200">Kelas X</span>';
-                if (grade === 'XI') return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">Kelas XI</span>';
-                if (grade === 'XII') return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200">Kelas XII</span>';
-                return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">Semua Jenjang</span>';
+        function createGradeBadgeEl(grade) {
+            const span = document.createElement('span');
+            if (grade === 'X') {
+                span.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200';
+                span.textContent = 'Kelas X';
+            } else if (grade === 'XI') {
+                span.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200';
+                span.textContent = 'Kelas XI';
+            } else if (grade === 'XII') {
+                span.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200';
+                span.textContent = 'Kelas XII';
+            } else {
+                span.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200';
+                span.textContent = 'Semua Jenjang';
             }
-            
-            examsList.forEach(exam => {
-                let formUrl = exam.url;
-                if (!formUrl.includes('embedded=true')) {
-                    formUrl += (formUrl.includes('?') ? '&' : '?') + 'embedded=true';
-                }
-                exam.url = formUrl;
+            return span;
+        }
 
+        // Render Kartu Ujian Aman via DOM API (Bebas XSS)
+        function renderExams() {
+            const fragment = document.createDocumentFragment();
+
+            examsList.forEach(exam => {
                 const card = document.createElement('div');
-                card.className = "p-3.5 bg-slate-50/90 rounded-xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-blue-300 transition-all shadow-sm";
+                card.className = 'p-3.5 bg-slate-50/90 rounded-xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-blue-300 transition-all shadow-sm';
                 card.id = `exam-card-${exam.id}`;
-                
-                card.innerHTML = `
-                    <div class="text-left">
-                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                            ${getGradeBadge(exam.grade)}
-                            <h4 class="font-bold text-slate-800 text-base leading-snug">${exam.name}</h4>
-                        </div>
-                        <div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                            <span class="inline-flex items-center">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
-                                Mulai: <strong class="text-slate-700 ml-1">${exam.startStr || '-'}</strong>
-                            </span>
-                            <span class="inline-flex items-center">
-                                <span class="w-1.5 h-1.5 rounded-full bg-red-500 mr-1.5"></span>
-                                Selesai: <strong class="text-slate-700 ml-1">${exam.endStr || '-'}</strong>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="flex items-center">
-                        <button type="button" id="btn-exam-${exam.id}" onclick="startSelectedExam(${exam.id})" class="w-full md:w-auto px-4 py-2.5 rounded-lg text-xs md:text-sm font-bold text-white transition-all shadow-md focus:outline-none flex items-center justify-center">
-                            Memeriksa...
-                        </button>
-                    </div>
-                `;
-                examsContainer.appendChild(card);
+
+                const leftCol = document.createElement('div');
+                leftCol.className = 'text-left min-w-0';
+
+                const headerRow = document.createElement('div');
+                headerRow.className = 'flex flex-wrap items-center gap-1.5 mb-1';
+                headerRow.appendChild(createGradeBadgeEl(exam.grade));
+
+                const submittedBadge = document.createElement('span');
+                submittedBadge.id = `submitted-badge-${exam.id}`;
+                submittedBadge.className = 'hidden px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300';
+                submittedBadge.textContent = '✓ Sudah Submit';
+                headerRow.appendChild(submittedBadge);
+
+                const titleEl = document.createElement('h4');
+                titleEl.className = 'font-bold text-slate-800 text-sm md:text-base leading-snug';
+                titleEl.textContent = exam.name;
+                headerRow.appendChild(titleEl);
+
+                const metaRow = document.createElement('div');
+                metaRow.className = 'text-xs text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-1';
+
+                const makeTimeItem = (dotColor, label, val) => {
+                    const wrap = document.createElement('span');
+                    wrap.className = 'inline-flex items-center';
+                    const dot = document.createElement('span');
+                    dot.className = `w-1.5 h-1.5 rounded-full ${dotColor} mr-1.5`;
+                    const strong = document.createElement('strong');
+                    strong.className = 'text-slate-700 ml-1';
+                    strong.textContent = val || '-';
+                    wrap.append(dot, document.createTextNode(label), strong);
+                    return wrap;
+                };
+
+                metaRow.append(
+                    makeTimeItem('bg-emerald-500', 'Mulai:', exam.startStr),
+                    makeTimeItem('bg-red-500', 'Selesai:', exam.endStr)
+                );
+                leftCol.append(headerRow, metaRow);
+
+                const rightCol = document.createElement('div');
+                rightCol.className = 'flex items-center shrink-0';
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `btn-exam-${exam.id}`;
+                btn.dataset.mode = '';
+                btn.className = 'w-full md:w-auto px-4 py-2 rounded-lg text-xs md:text-sm font-bold text-white transition-all shadow-md focus:outline-none flex items-center justify-center bg-slate-400';
+                btn.textContent = 'Memeriksa...';
+                btn.addEventListener('click', () => onExamButtonClick(exam.id));
+
+                rightCol.appendChild(btn);
+                card.append(leftCol, rightCol);
+                fragment.appendChild(card);
             });
 
             const emptyMsg = document.createElement('div');
             emptyMsg.id = 'empty-grade-msg';
             emptyMsg.className = 'hidden text-center py-6 text-slate-500 bg-slate-50 rounded-xl border border-slate-200 text-xs';
-            emptyMsg.innerHTML = '📭 Belum ada jadwal ujian untuk jenjang ini.';
-            examsContainer.appendChild(emptyMsg);
+            emptyMsg.textContent = '📭 Belum ada jadwal ujian untuk jenjang ini.';
+            fragment.appendChild(emptyMsg);
 
+            examsContainer.replaceChildren(fragment);
             applyGradeFilter();
         }
 
-        // Update Status & Countdown
+        function onExamButtonClick(examId) {
+            const exam = examsList.find(e => e.id === examId);
+            if (!exam) return;
+            const state = readExamState(exam);
+            if (state.isBlocked) {
+                selectedExam = exam;
+                showBlockedScreen(exam.name, state.timestamp || 'Terekam di sistem');
+                return;
+            }
+            startSelectedExam(examId);
+        }
+
+        function formatCountdown(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        // Update Status & Countdown (Hemat DOM & Memory)
         function updateAllTimers() {
             const now = getAccurateNow();
-
-            function formatTime(ms) {
-                const totalSec = Math.max(0, Math.floor(ms / 1000));
-                const h = Math.floor(totalSec / 3600);
-                const m = Math.floor((totalSec % 3600) / 60);
-                const s = totalSec % 60;
-                return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-            }
 
             examsList.forEach(exam => {
                 const btn = document.getElementById(`btn-exam-${exam.id}`);
                 if (!btn) return;
 
-                const storageKey = `cbt_exam_state_${exam.id}`;
-                let isExamBlocked = false;
-                try {
-                    const saved = localStorage.getItem(storageKey);
-                    if (saved) {
-                        const parsed = JSON.parse(saved);
-                        if (parsed.isBlocked || (parsed.violationCount >= MAX_VIOLATIONS)) {
-                            isExamBlocked = true;
-                        }
-                    }
-                } catch(e) {}
+                const state = readExamState(exam);
+                const submittedBadge = document.getElementById(`submitted-badge-${exam.id}`);
+                if (submittedBadge) {
+                    submittedBadge.classList.toggle('hidden', !state.submittedAt);
+                }
 
-                if (isExamBlocked) {
-                    btn.disabled = false;
-                    btn.className = "w-full md:w-auto px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-md animate-pulse cursor-pointer";
-                    btn.innerText = "⛔ UJIAN DIBLOKIR";
-                    btn.onclick = () => {
-                        selectedExam = exam;
-                        showBlockedScreen(exam.name, 'Terekam di sistem');
-                    };
+                if (state.isBlocked) {
+                    if (btn.dataset.mode !== 'blocked') {
+                        btn.dataset.mode = 'blocked';
+                        btn.disabled = false;
+                        btn.className = 'w-full md:w-auto px-4 py-2 rounded-lg text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-md animate-pulse cursor-pointer';
+                        btn.textContent = '⛔ UJIAN DIBLOKIR';
+                    }
                     return;
                 }
 
@@ -1149,22 +1656,32 @@
                 const hasValidEnd = exam.endTime && exam.endTime > 0;
 
                 if (hasValidStart && now < exam.startTime) {
-                    btn.disabled = true;
-                    btn.className = "w-full md:w-auto px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-slate-400 cursor-not-allowed shadow-none";
-                    btn.innerText = `⏳ Mulai dalam ${formatTime(exam.startTime - now)}`;
+                    if (btn.dataset.mode !== 'upcoming') {
+                        btn.dataset.mode = 'upcoming';
+                        btn.disabled = true;
+                        btn.className = 'w-full md:w-auto px-4 py-2 rounded-lg text-xs font-bold text-white bg-slate-400 cursor-not-allowed shadow-none';
+                    }
+                    btn.textContent = `⏳ Mulai dalam ${formatCountdown(exam.startTime - now)}`;
                 } else if (hasValidEnd && now > exam.endTime) {
-                    btn.disabled = true;
-                    btn.className = "w-full md:w-auto px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-slate-400 cursor-not-allowed opacity-80";
-                    btn.innerText = "⛔ Selesai";
-
+                    if (btn.dataset.mode !== 'ended') {
+                        btn.dataset.mode = 'ended';
+                        btn.disabled = true;
+                        btn.className = 'w-full md:w-auto px-4 py-2 rounded-lg text-xs font-bold text-white bg-slate-400 cursor-not-allowed opacity-80';
+                        btn.textContent = '⛔ Selesai';
+                    }
                     if (isExamActive && selectedExam && selectedExam.id === exam.id) {
                         forceStopExam();
                     }
                 } else {
-                    btn.disabled = false;
-                    btn.className = "w-full md:w-auto px-4 py-2.5 rounded-lg text-xs md:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 hover:shadow-lg active:scale-95 cursor-pointer shadow-md";
-                    btn.innerText = "🚀 Masuk Ujian";
-                    btn.onclick = () => startSelectedExam(exam.id);
+                    const desiredLabel = state.submittedAt ? '🔄 Buka Ulang Form' : '🚀 Masuk Ujian';
+                    if (btn.dataset.mode !== 'active' || btn.textContent !== desiredLabel) {
+                        btn.dataset.mode = 'active';
+                        btn.disabled = false;
+                        btn.className = state.submittedAt
+                            ? 'w-full md:w-auto px-4 py-2 rounded-lg text-xs md:text-sm font-bold text-emerald-700 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 active:scale-95 cursor-pointer shadow-sm'
+                            : 'w-full md:w-auto px-4 py-2 rounded-lg text-xs md:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 hover:shadow-lg active:scale-95 cursor-pointer shadow-md';
+                        btn.textContent = desiredLabel;
+                    }
                 }
             });
 
@@ -1172,7 +1689,7 @@
                 if (selectedExam.endTime && selectedExam.endTime > 0) {
                     const remaining = selectedExam.endTime - now;
                     if (remaining > 0) {
-                        timeRemainingDisplay.innerText = formatTime(remaining);
+                        timeRemainingDisplay.textContent = formatCountdown(remaining);
                         if (remaining <= 60000) {
                             urgentWarningBanner.classList.remove('hidden');
                             timeRemainingDisplay.classList.add('animate-pulse');
@@ -1184,7 +1701,7 @@
                         forceStopExam();
                     }
                 } else {
-                    timeRemainingDisplay.innerText = "AKTIF";
+                    timeRemainingDisplay.textContent = 'AKTIF';
                 }
             }
         }
@@ -1192,77 +1709,102 @@
         function forceStopExam() {
             isExamActive = false;
             stopFocusWatchdog();
+            closeAllDialogs();
             examContainer.classList.add('hidden');
-            floatingTimer.classList.add('hidden');
             warningScreen.classList.add('hidden');
             urgentWarningBanner.classList.add('hidden');
-            syncSubmitGraceVisibility();
-            
             timeoutScreen.classList.remove('hidden');
-            examFrame.src = "about:blank";
-            
+            examFrame.src = 'about:blank';
             exitFullscreenSafe();
             releaseWakeLock();
         }
 
+        function returnToHomeFromTimeout() {
+            timeoutScreen.classList.add('hidden');
+            selectedExam = null;
+            startScreen.classList.remove('hidden');
+            updateAllTimers();
+        }
 
-        // --- 2. MEMULAI UJIAN (OPTIMASI MULTI-PLATFORM MOBILE: ANDROID & iOS) ---
+        function backToHomeFromBlocked() {
+            blockedScreen.classList.add('hidden');
+            selectedExam = null;
+            startScreen.classList.remove('hidden');
+            updateAllTimers();
+        }
+
+        function closeAllDialogs() {
+            if (submitConfirmDialog && submitConfirmDialog.open) submitConfirmDialog.close('cancel');
+            if (noticeDialog && noticeDialog.open) noticeDialog.close('ok');
+            if (proctorDialog && proctorDialog.open) proctorDialog.close();
+        }
+
+        // --- 2. MEMULAI & MELANJUTKAN UJIAN ---
         async function startSelectedExam(id) {
+            if (isStartingExam) return;
             const exam = examsList.find(e => e.id === id);
             if (!exam) return;
 
-            unlockAudioContext();
-
-            // Pastikan jam server sudah tersinkronisasi sebelum mengecek batas waktu masuk ujian
-            if (!isServerTimeSynced) {
-                await syncServerClock();
+            isStartingExam = true;
+            const btn = document.getElementById(`btn-exam-${exam.id}`);
+            const prevBtnText = btn ? btn.textContent : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Memeriksa...';
             }
 
-            const now = getAccurateNow();
-            if (exam.startTime && exam.startTime > 0 && now < exam.startTime) {
-                alert("⏳ Ujian ini belum dimulai. Silakan tunggu hingga jadwal mulai tiba.");
-                updateAllTimers();
-                return;
-            }
-            if (exam.endTime && exam.endTime > 0 && now >= exam.endTime) {
-                alert("⛔ Waktu ujian untuk mata pelajaran ini telah berakhir.\n\nJika Anda yakin ujian masih berlangsung, pastikan pengaturan 'Tanggal & Waktu Otomatis' di HP Anda aktif lalu muat ulang halaman.");
-                updateAllTimers();
-                return;
-            }
-
-            const storageKey = `cbt_exam_state_${exam.id}`;
             try {
-                const savedState = localStorage.getItem(storageKey);
-                if (savedState) {
-                    const parsed = JSON.parse(savedState);
-                    if (parsed.isBlocked) {
-                        showBlockedScreen(exam.name, parsed.timestamp || 'Terekam');
-                        return;
-                    }
-                    violationCount = parsed.violationCount || 0;
-                    violationLogs = parsed.violationLogs || [];
-                } else {
-                    violationCount = 0;
-                    violationLogs = [];
-                }
-            } catch (e) {
-                violationCount = 0;
-                violationLogs = [];
-            }
+                unlockAudioContext();
 
-            if (APPS_SCRIPT_URL) {
-                try {
+                if (!isServerTimeSynced) {
+                    await syncServerClock();
+                }
+
+                const now = getAccurateNow();
+                if (exam.startTime && exam.startTime > 0 && now < exam.startTime) {
+                    showNoticeDialog('Ujian Belum Dimulai', 'Ujian ini belum dimulai. Silakan tunggu hingga jadwal mulai tiba.');
+                    updateAllTimers();
+                    return;
+                }
+                if (exam.endTime && exam.endTime > 0 && now >= exam.endTime) {
+                    showNoticeDialog(
+                        'Waktu Ujian Selesai',
+                        "Waktu ujian untuk mata pelajaran ini telah berakhir.\n\nJika yakin masih berlangsung, aktifkan 'Tanggal & Waktu Otomatis' di HP Anda lalu muat ulang."
+                    );
+                    updateAllTimers();
+                    return;
+                }
+
+                const savedState = readExamState(exam);
+                if (savedState.isBlocked) {
+                    selectedExam = exam;
+                    showBlockedScreen(exam.name, savedState.timestamp || 'Terekam');
+                    return;
+                }
+
+                violationCount = savedState.violationCount || 0;
+                violationLogs = [...(savedState.violationLogs || [])];
+
+                if (APPS_SCRIPT_URL) {
                     const isServerBlocked = await checkServerBlockStatus(exam.name);
                     if (isServerBlocked) {
-                        persistExamState(true);
+                        selectedExam = exam;
+                        writeExamState(exam, { isBlocked: true });
                         showBlockedScreen(exam.name, 'Terekam permanen di Server Spreadsheet');
                         return;
                     }
-                } catch(e) {}
-            }
+                }
 
-            selectedExam = exam;
-            startExam();
+                selectedExam = exam;
+                await activateExamSession();
+            } finally {
+                isStartingExam = false;
+                if (btn && !isExamActive) {
+                    btn.dataset.mode = '';
+                    btn.textContent = prevBtnText || '🚀 Masuk Ujian';
+                    updateAllTimers();
+                }
+            }
         }
 
         async function requestFullscreenAdaptive() {
@@ -1282,87 +1824,96 @@
                 }
             } catch (err) {
                 isFullscreenSupported = false;
-                console.warn("Fullscreen API dibatasi browser ini, beralih ke Viewport Lock:", err);
             }
         }
 
-        async function startExam() {
+        async function activateExamSession() {
+            if (!selectedExam) return;
             await requestFullscreenAdaptive();
 
             enableKeyboardLock();
             requestWakeLock();
-            generateWatermark(selectedExam ? selectedExam.name : 'UJIAN CBT');
+            generateWatermark();
 
-            activeStudentDisplay.innerText = selectedExam ? selectedExam.name : 'Ujian CBT';
+            activeStudentDisplay.textContent = selectedExam.name;
             const devIndicator = document.getElementById('active-device-indicator');
-            if (devIndicator) devIndicator.innerText = `ID: ${DEVICE_ID}`;
+            if (devIndicator) devIndicator.textContent = `ID: ${DEVICE_ID}`;
             updateViolationBadge();
 
-            initialScreenWidth = window.innerWidth;
             history.pushState({ cbtLock: true }, document.title, location.href);
 
-            if (examFrame.src === "about:blank" || examFrame.src !== selectedExam.url) {
+            if (examFrame.src === 'about:blank' || examFrame.src !== selectedExam.url) {
+                if (iframeLoadingOverlay) iframeLoadingOverlay.classList.remove('hidden');
                 examFrame.src = selectedExam.url;
+            } else if (iframeLoadingOverlay) {
+                iframeLoadingOverlay.classList.add('hidden');
             }
 
-            examFrame.onload = () => {
-                if (isExamActive && !submitGracePeriodActive) {
-                    violationCooldown = true;
-                    setTimeout(() => { violationCooldown = false; }, 3500);
-                }
-            };
-
             startScreen.classList.add('hidden');
+            warningScreen.classList.add('hidden');
+            blockedScreen.classList.add('hidden');
             examContainer.classList.remove('hidden');
-            floatingTimer.classList.remove('hidden');
-            
+
+            updateAllTimers();
+
             setTimeout(() => {
                 isExamActive = true;
-                syncSubmitGraceVisibility();
                 startFocusWatchdog();
             }, 800);
         }
 
-        function generateWatermark(examName) {
-            watermarkOverlay.innerHTML = '';
-            const text = `SMAN 1 BANDA ACEH • ${DEVICE_ID}`;
+        examFrame.addEventListener('load', () => {
+            if (iframeLoadingOverlay) iframeLoadingOverlay.classList.add('hidden');
+            if (isExamActive && !submitGracePeriodActive) {
+                violationCooldown = true;
+                setTimeout(() => { violationCooldown = false; }, 2800);
+            }
+        });
+
+        function reloadExamFrame() {
+            if (!selectedExam) return;
+            violationCooldown = true;
+            if (iframeLoadingOverlay) iframeLoadingOverlay.classList.remove('hidden');
+            examFrame.src = selectedExam.url;
+            setTimeout(() => { violationCooldown = false; }, 3500);
+        }
+
+        function generateWatermark() {
+            const identity = getStudentIdentity();
+            const label = (identity && identity !== '-')
+                ? `${identity} • ${DEVICE_ID}`
+                : `SMAN 1 BANDA ACEH • ${DEVICE_ID}`;
+            const spans = [];
             for (let i = 0; i < 10; i++) {
                 const span = document.createElement('span');
                 span.className = 'watermark-text';
-                span.innerText = text;
-                watermarkOverlay.appendChild(span);
+                span.textContent = label;
+                spans.push(span);
             }
+            watermarkOverlay.replaceChildren(...spans);
         }
 
-
-        // --- 3. MEKANISME DETEKSI PELANGGARAN CERDAS (KHUSUS MOBILE) ---
-        function triggerViolation(reason, details = '') {
-            if (!isExamActive) return;
-            if (violationCooldown) return;
-            if (submitGracePeriodActive) return;
+        // --- 3. MEKANISME DETEKSI PELANGGARAN ---
+        function triggerViolation(reason) {
+            if (!isExamActive || violationCooldown || submitGracePeriodActive || isModalPausingChecks) return;
 
             violationCooldown = true;
             setTimeout(() => { violationCooldown = false; }, 1800);
 
             const nowStr = new Date(getAccurateNow()).toLocaleTimeString('id-ID');
-            let reasonText = "Keluar dari area ujian.";
-            
-            if (reason === 'fullscreen') {
-                reasonText = "Keluar dari mode Layar Penuh (Fullscreen/Gestur Navigasi).";
-            } else if (reason === 'visibility') {
-                reasonText = "Beralih tab browser, menekan Home, atau membuka aplikasi lain.";
-            } else if (reason === 'window_blur') {
-                reasonText = "Membuka jendela mengambang (Floating App/Notifikasi) atau kehilangan fokus layar.";
-            } else if (reason === 'split_screen') {
-                reasonText = "Mengaktifkan mode Layar Terbagi (Split-Screen / Multi-Window).";
-            } else if (reason === 'back_button') {
-                reasonText = "Menekan tombol/gestur Kembali (Back) perangkat.";
-            }
+            const reasonMap = {
+                fullscreen: 'Keluar dari mode Layar Penuh (Fullscreen/Gestur Navigasi).',
+                visibility: 'Beralih tab browser, menekan Home, atau membuka aplikasi lain.',
+                window_blur: 'Membuka jendela mengambang (Floating App/Notifikasi) atau kehilangan fokus layar.',
+                split_screen: 'Mengaktifkan mode Layar Terbagi (Split-Screen / Multi-Window).',
+                back_button: 'Menekan tombol/gestur Kembali (Back) perangkat.'
+            };
+            const reasonText = reasonMap[reason] || 'Keluar dari area ujian.';
 
             violationCount++;
             violationLogs.push(`[${nowStr}] ${reasonText}`);
-            
-            persistExamState();
+
+            persistExamState(violationCount >= MAX_VIOLATIONS);
             syncViolationToBackend(violationCount, reasonText);
             playAlertSiren();
 
@@ -1370,76 +1921,90 @@
                 navigator.vibrate([300, 150, 300, 150, 500]);
             }
 
-            examContainer.classList.add('hidden');
-            floatingTimer.classList.add('hidden');
-            urgentWarningBanner.classList.add('hidden');
             isExamActive = false;
             stopFocusWatchdog();
-            syncSubmitGraceVisibility();
+            closeAllDialogs();
+            examContainer.classList.add('hidden');
+            urgentWarningBanner.classList.add('hidden');
 
-            violationCountDisplay.innerText = violationCount;
+            violationCountDisplay.textContent = String(violationCount);
             const percentage = Math.min((violationCount / MAX_VIOLATIONS) * 100, 100);
             violationProgress.style.width = `${percentage}%`;
-            warningMessageDisplay.innerText = reasonText;
+            warningMessageDisplay.textContent = reasonText;
 
-            violationLogsContainer.innerHTML = '';
-            violationLogs.forEach(log => {
+            const logNodes = violationLogs.map(log => {
                 const li = document.createElement('li');
-                li.innerText = log;
-                violationLogsContainer.appendChild(li);
+                li.textContent = log;
+                return li;
             });
+            violationLogsContainer.replaceChildren(...logNodes);
 
             if (violationCount >= MAX_VIOLATIONS) {
-                persistExamState(true);
                 warningScreen.classList.add('hidden');
                 showBlockedScreen(selectedExam ? selectedExam.name : 'Mata Pelajaran', nowStr);
-                examFrame.src = "about:blank";
+                examFrame.src = 'about:blank';
                 exitFullscreenSafe();
             } else {
                 warningScreen.classList.remove('hidden');
             }
         }
 
-        function confirmManualSubmit() {
-            if (!isExamActive) return;
-            const yakin = confirm("Apakah Anda yakin sudah menekan tombol KIRIM / SUBMIT di dalam Google Form dan melihat tulisan 'Tanggapan Anda telah direkam'?");
-            if (yakin) {
-                activateSubmitGrace();
+        // --- KONFIRMASI SUBMIT AMAN VIA NATIVE <DIALOG> ---
+        function openSubmitConfirmDialog() {
+            if (!isExamActive || !submitConfirmDialog) return;
+            isModalPausingChecks = true;
+            if (!submitConfirmDialog.open) {
+                submitConfirmDialog.showModal();
             }
         }
 
+        if (submitConfirmDialog) {
+            submitConfirmDialog.addEventListener('close', () => {
+                const result = submitConfirmDialog.returnValue;
+                submitConfirmDialog.returnValue = '';
+                isModalPausingChecks = false;
+                if (result === 'confirm') {
+                    activateSubmitGrace();
+                }
+            });
+        }
+
         function activateSubmitGrace() {
-            if (!isExamActive) return;
+            if (!isExamActive && !isModalPausingChecks) return;
 
             isExamActive = false;
             submitGracePeriodActive = true;
             violationCooldown = true;
             stopFocusWatchdog();
 
-            examFrame.src = "about:blank";
+            const finishedExam = selectedExam;
+            const nowStr = new Date(getAccurateNow()).toLocaleTimeString('id-ID');
 
+            if (finishedExam) {
+                writeExamState(finishedExam, { submittedAt: nowStr + ' WIB' });
+                syncSubmitToBackend(finishedExam);
+            }
+
+            examFrame.src = 'about:blank';
             examContainer.classList.add('hidden');
-            floatingTimer.classList.add('hidden');
             urgentWarningBanner.classList.add('hidden');
-            syncSubmitGraceVisibility();
 
             exitFullscreenSafe();
             releaseWakeLock();
 
-            const nowStr = new Date(getAccurateNow()).toLocaleTimeString('id-ID');
             const submittedExamNameEl = document.getElementById('submitted-exam-name');
-            const submittedTimeEl     = document.getElementById('submitted-time');
-            const submittedDeviceEl   = document.getElementById('submitted-device-id');
-            if (submittedExamNameEl) submittedExamNameEl.innerText = selectedExam ? selectedExam.name : '—';
-            if (submittedTimeEl)     submittedTimeEl.innerText = nowStr + ' WIB';
-            if (submittedDeviceEl)   submittedDeviceEl.innerText = DEVICE_ID;
+            const submittedTimeEl = document.getElementById('submitted-time');
+            const submittedDeviceEl = document.getElementById('submitted-device-id');
+            if (submittedExamNameEl) submittedExamNameEl.textContent = finishedExam ? finishedExam.name : '—';
+            if (submittedTimeEl) submittedTimeEl.textContent = nowStr + ' WIB';
+            if (submittedDeviceEl) submittedDeviceEl.textContent = DEVICE_ID;
 
-            if (submittedScreen) submittedScreen.classList.remove('hidden');
-            submitGracePeriodActive = false;
+            submittedScreen.classList.remove('hidden');
+            setTimeout(() => { submitGracePeriodActive = false; }, 500);
         }
 
         function backToStartFromSubmit() {
-            if (submittedScreen) submittedScreen.classList.add('hidden');
+            submittedScreen.classList.add('hidden');
             selectedExam = null;
             violationCount = 0;
             violationLogs = [];
@@ -1448,80 +2013,46 @@
             updateAllTimers();
         }
 
-        function syncSubmitGraceVisibility() {
-            if (!submitGraceContainerEl) return;
-            if (isExamActive) {
-                submitGraceContainerEl.classList.remove('hidden');
-            } else {
-                submitGraceContainerEl.classList.add('hidden');
-            }
-        }
-
         function updateViolationBadge() {
             if (violationCount === 0) {
-                activeViolationIndicator.innerText = `0 / ${MAX_VIOLATIONS} Pelanggaran`;
-                activeViolationIndicator.className = "text-[10px] font-bold text-emerald-600";
+                activeViolationIndicator.textContent = `0 / ${MAX_VIOLATIONS} Pelanggaran`;
+                activeViolationIndicator.className = 'font-bold text-emerald-600';
             } else {
-                activeViolationIndicator.innerText = `${violationCount} / ${MAX_VIOLATIONS} Pelanggaran`;
-                activeViolationIndicator.className = "text-[10px] font-bold text-red-600 animate-pulse";
+                activeViolationIndicator.textContent = `${violationCount} / ${MAX_VIOLATIONS} Pelanggaran`;
+                activeViolationIndicator.className = 'font-bold text-red-600 animate-pulse';
             }
         }
 
         function showBlockedScreen(examName, time) {
-            blockedStudentInfo.innerText = examName || 'Mata Pelajaran';
+            blockedStudentInfo.textContent = examName || 'Mata Pelajaran';
             const devIdEl = document.getElementById('blocked-device-id');
-            if (devIdEl) devIdEl.innerText = DEVICE_ID;
-            blockedTimestamp.innerText = time;
+            if (devIdEl) devIdEl.textContent = DEVICE_ID;
+            blockedTimestamp.textContent = time || '-';
+            startScreen.classList.add('hidden');
+            examContainer.classList.add('hidden');
+            warningScreen.classList.add('hidden');
             blockedScreen.classList.remove('hidden');
         }
 
         function persistExamState(isBlocked = false) {
             if (!selectedExam) return;
-            const storageKey = `cbt_exam_state_${selectedExam.id}`;
-            const state = {
-                violationCount: violationCount,
-                violationLogs: violationLogs,
-                isBlocked: isBlocked || (violationCount >= MAX_VIOLATIONS),
-                timestamp: new Date(getAccurateNow()).toLocaleTimeString('id-ID')
-            };
-            try {
-                localStorage.setItem(storageKey, JSON.stringify(state));
-            } catch (e) {}
+            writeExamState(selectedExam, {
+                violationCount,
+                violationLogs,
+                isBlocked: isBlocked || (violationCount >= MAX_VIOLATIONS)
+            });
             updateViolationBadge();
         }
 
         async function resumeExam() {
             unlockAudioContext();
-            await requestFullscreenAdaptive();
-
-            enableKeyboardLock();
-            requestWakeLock();
-
-            if (selectedExam && (examFrame.src === "about:blank" || !examFrame.src)) {
-                examFrame.src = selectedExam.url;
-            }
-
-            initialScreenWidth = window.innerWidth;
-            history.pushState({ cbtLock: true }, document.title, location.href);
-
-            warningScreen.classList.add('hidden');
-            blockedScreen.classList.add('hidden');
-            examContainer.classList.remove('hidden');
-            floatingTimer.classList.remove('hidden');
-            
-            setTimeout(() => {
-                isExamActive = true;
-                syncSubmitGraceVisibility();
-                startFocusWatchdog();
-            }, 800);
+            await activateExamSession();
         }
-
         resumeBtn.addEventListener('click', resumeExam);
 
-
-        // --- 4. HARDENING SISTEM & LISTENERS KEAMANAN MOBILE ---
+        // --- 4. HARDENING LISTENERS KEAMANAN MOBILE ---
         function checkFullscreenExit() {
-            if (!isFullscreenSupported) return;
+            if (!isFullscreenSupported || isModalPausingChecks) return;
             const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
             if (!isFull && isExamActive) {
                 triggerViolation('fullscreen');
@@ -1546,31 +2077,44 @@
         });
 
         window.addEventListener('blur', () => {
-            if (!isExamActive) return;
-
+            if (!isExamActive || isModalPausingChecks) return;
+            if (document.activeElement === examFrame) {
+                lastIframeInteractionAt = Date.now();
+                return;
+            }
             setTimeout(() => {
-                if (!isExamActive) return;
+                if (!isExamActive || isModalPausingChecks) return;
                 if (document.activeElement === examFrame) {
+                    lastIframeInteractionAt = Date.now();
                     return;
                 }
                 if (document.hidden || !document.hasFocus()) {
                     triggerViolation('window_blur');
                 }
-            }, 300);
+            }, 350);
         });
 
         function startFocusWatchdog() {
             stopFocusWatchdog();
             focusWatchdogInterval = setInterval(() => {
-                if (!isExamActive || violationCooldown || submitGracePeriodActive) return;
+                if (!isExamActive || violationCooldown || submitGracePeriodActive || isModalPausingChecks) return;
                 if (document.hidden) {
                     triggerViolation('visibility');
                     return;
                 }
-                if (!document.hasFocus() && document.activeElement !== examFrame) {
-                    triggerViolation('window_blur');
+                if (document.activeElement === examFrame) {
+                    lastIframeInteractionAt = Date.now();
+                    return;
                 }
-            }, 1000);
+                if (!document.hasFocus()) {
+                    setTimeout(() => {
+                        if (!isExamActive || violationCooldown || submitGracePeriodActive || isModalPausingChecks) return;
+                        if (!document.hasFocus() && document.activeElement !== examFrame) {
+                            triggerViolation('window_blur');
+                        }
+                    }, 300);
+                }
+            }, 1200);
         }
 
         function stopFocusWatchdog() {
@@ -1581,25 +2125,26 @@
         }
 
         window.addEventListener('resize', () => {
-            if (!isExamActive) return;
+            if (!isExamActive || isModalPausingChecks) return;
+            clearTimeout(resizeDebounceTimer);
+            resizeDebounceTimer = setTimeout(() => {
+                if (!isExamActive || isModalPausingChecks) return;
+                const screenW = window.screen.availWidth || window.screen.width || window.innerWidth;
+                const screenH = window.screen.availHeight || window.screen.height || window.innerHeight;
+                const widthRatio = window.innerWidth / screenW;
+                const heightRatio = window.innerHeight / screenH;
 
-            const screenW = window.screen.availWidth || window.screen.width;
-            const screenH = window.screen.availHeight || window.screen.height;
-            const widthRatio = window.innerWidth / screenW;
-            const heightRatio = window.innerHeight / screenH;
+                const recentIframeFocus = (document.activeElement === examFrame) || ((Date.now() - lastIframeInteractionAt) < 4000);
+                const isVirtualKeyboardLikely = recentIframeFocus && widthRatio >= 0.85;
 
-            const isVirtualKeyboardOpen = window.visualViewport 
-                ? (window.visualViewport.height < screenH * 0.78 && document.activeElement === examFrame)
-                : (document.activeElement === examFrame);
-
-            if (widthRatio < 0.80) {
-                triggerViolation('split_screen');
-                return;
-            }
-
-            if (!isVirtualKeyboardOpen && heightRatio < 0.65) {
-                triggerViolation('split_screen');
-            }
+                if (widthRatio < 0.78) {
+                    triggerViolation('split_screen');
+                    return;
+                }
+                if (!isVirtualKeyboardLikely && heightRatio < 0.62) {
+                    triggerViolation('split_screen');
+                }
+            }, 220);
         });
 
         window.addEventListener('popstate', () => {
@@ -1622,8 +2167,7 @@
         document.addEventListener('drop', e => e.preventDefault());
 
         window.addEventListener('keydown', (e) => {
-            if (!isExamActive) return;
-
+            if (!isExamActive || isModalPausingChecks) return;
             const key = e.key.toLowerCase();
 
             if (e.key.startsWith('F') && !isNaN(e.key.substring(1))) {
@@ -1631,14 +2175,12 @@
                 e.stopPropagation();
                 return false;
             }
-
             if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
                 triggerViolation('fullscreen');
                 return false;
             }
-
             if (e.ctrlKey || e.metaKey) {
                 const forbidden = ['c', 'v', 'x', 'a', 'r', 'u', 'p', 's', 'w', 't', 'n', 'h', 'j', 'f'];
                 if (forbidden.includes(key) || e.shiftKey) {
@@ -1647,7 +2189,6 @@
                     return false;
                 }
             }
-
             if (e.altKey) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -1655,8 +2196,7 @@
             }
         }, true);
 
-
-        // --- 5. HARDWARE ENHANCED KEYBOARD LOCK & WAKE LOCK ---
+        // --- 5. HARDWARE KEYBOARD LOCK & WAKE LOCK ---
         async function enableKeyboardLock() {
             try {
                 if (navigator.keyboard && navigator.keyboard.lock) {
@@ -1689,8 +2229,7 @@
             }
         }
 
-
-        // --- 6. AUDIO SIREN ALARM SYNTHESIZER (MOBILE READY) ---
+        // --- 6. AUDIO SIREN ALARM ---
         function unlockAudioContext() {
             try {
                 if (!audioCtx) {
@@ -1706,10 +2245,8 @@
             try {
                 unlockAudioContext();
                 if (!audioCtx) return;
-
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
-
                 osc.type = 'sawtooth';
                 const now = audioCtx.currentTime;
                 osc.frequency.setValueAtTime(850, now);
@@ -1717,123 +2254,315 @@
                 osc.frequency.linearRampToValueAtTime(850, now + 0.5);
                 osc.frequency.linearRampToValueAtTime(1250, now + 0.75);
                 osc.frequency.linearRampToValueAtTime(850, now + 1.0);
-
                 gain.gain.setValueAtTime(0.35, now);
                 gain.gain.linearRampToValueAtTime(0.01, now + 1.0);
-
                 osc.connect(gain);
                 gain.connect(audioCtx.destination);
-
                 osc.start(now);
                 osc.stop(now + 1.0);
             } catch (e) {}
         }
 
-
-        // --- 7. PANEL OTORISASI & BANTUAN PROKTOR ---
-        function showProctorQuickModal() {
-            showProctorUnlockModal();
-        }
-
-        function showProctorUnlockModal() {
+        // --- 7. PANEL OTORISASI & DASHBOARD PROKTOR ---
+        function openProctorAuth(context = 'home') {
+            proctorContext = context;
             proctorPinInput.value = '';
-            proctorModal.classList.remove('hidden');
+            proctorPinError.classList.add('hidden');
+            proctorPinError.textContent = '';
+
+            document.getElementById('proctor-auth-step').classList.remove('hidden');
+            document.getElementById('proctor-dashboard-step').classList.add('hidden');
+            document.getElementById('proctor-unlock-actions').classList.toggle('hidden', context === 'home');
+            document.getElementById('proctor-home-actions').classList.toggle('hidden', context !== 'home');
+
+            if (proctorDialog && !proctorDialog.open) {
+                proctorDialog.showModal();
+            }
             proctorPinInput.focus();
         }
 
-        function closeProctorModal() {
-            proctorModal.classList.add('hidden');
+        function closeProctorDialog() {
+            if (proctorDialog && proctorDialog.open) {
+                proctorDialog.close();
+            }
         }
 
-        async function verifyAndUnlock(resetAll = false) {
+        function showPinError(msg) {
+            proctorPinError.textContent = msg;
+            proctorPinError.classList.remove('hidden');
+        }
+
+        async function handleProctorAction(actionType) {
+            const nowMs = Date.now();
+            if (nowMs < pinLockedUntil) {
+                const waitSec = Math.ceil((pinLockedUntil - nowMs) / 1000);
+                showPinError(`Terlalu banyak percobaan salah. Tunggu ${waitSec} detik.`);
+                return;
+            }
+
             const enteredPin = proctorPinInput.value.trim();
             const isValid = await verifyProctorPin(enteredPin);
-
             if (!isValid) {
-                alert("❌ PIN Proktor Salah! Tindakan tidak diizinkan.");
+                pinFailCount++;
+                if (pinFailCount >= 7) {
+                    pinLockedUntil = Date.now() + 120000;
+                } else if (pinFailCount >= 4) {
+                    pinLockedUntil = Date.now() + 30000;
+                }
+                showPinError(`PIN Proktor salah! (Percobaan gagal: ${pinFailCount})`);
                 proctorPinInput.value = '';
                 proctorPinInput.focus();
                 return;
             }
 
-            if (!selectedExam && examsList.length > 0) {
-                selectedExam = examsList.find(e => {
-                    const s = localStorage.getItem(`cbt_exam_state_${e.id}`);
-                    return s && JSON.parse(s).isBlocked;
-                }) || examsList[0];
+            pinFailCount = 0;
+            pinLockedUntil = 0;
+            activeProctorPin = enteredPin;
+            proctorPinError.classList.add('hidden');
+
+            if (actionType === 'dashboard') {
+                document.getElementById('proctor-auth-step').classList.add('hidden');
+                document.getElementById('proctor-dashboard-step').classList.remove('hidden');
+                loadProctorDashboardData();
+                return;
+            }
+
+            const resetAll = (actionType === 'reset');
+            const targetExam = selectedExam || examsList.find(e => readExamState(e).isBlocked);
+
+            if (!targetExam) {
+                closeProctorDialog();
+                showNoticeDialog('Berhasil', 'Tidak ada ujian yang sedang terkunci.');
+                return;
+            }
+
+            if (APPS_SCRIPT_URL) {
+                const srvRes = await syncUnblockToBackend(
+                    targetExam.name,
+                    targetExam.grade,
+                    enteredPin,
+                    resetAll ? 'reset' : 'chance',
+                    DEVICE_ID
+                );
+                if (!srvRes.ok) {
+                    showPinError(srvRes.message || 'Server menolak otorisasi PIN.');
+                    return;
+                }
             }
 
             if (resetAll) {
                 violationCount = 0;
                 violationLogs = [];
+                examsList.forEach(e => clearExamState(e));
             } else {
                 violationCount = Math.max(0, MAX_VIOLATIONS - 1);
-            }
-
-            if (selectedExam) {
-                const storageKey = `cbt_exam_state_${selectedExam.id}`;
-                if (resetAll) {
-                    localStorage.removeItem(storageKey);
-                } else {
-                    const state = {
-                        violationCount: violationCount,
-                        violationLogs: violationLogs,
-                        isBlocked: false,
-                        timestamp: new Date(getAccurateNow()).toLocaleTimeString('id-ID')
-                    };
-                    localStorage.setItem(storageKey, JSON.stringify(state));
-                }
-                syncUnblockToBackend();
-            }
-
-            if (resetAll) {
-                examsList.forEach(e => {
-                    localStorage.removeItem(`cbt_exam_state_${e.id}`);
+                writeExamState(targetExam, {
+                    violationCount,
+                    violationLogs,
+                    isBlocked: false
                 });
             }
 
-            alert(resetAll 
-                ? "✅ Akses ujian berhasil dibuka kembali & pelanggaran di-reset ke 0 oleh Proktor." 
-                : "✅ Siswa diberikan 1 kesempatan lanjutan oleh Proktor.");
-            
-            closeProctorModal();
-            blockedScreen.classList.add('hidden');
-            warningScreen.classList.add('hidden');
+            closeProctorDialog();
 
-            if (selectedExam) {
-                examFrame.src = selectedExam.url;
-                startScreen.classList.add('hidden');
-                examContainer.classList.remove('hidden');
-                floatingTimer.classList.remove('hidden');
-                
-                await requestFullscreenAdaptive();
-                enableKeyboardLock();
-                requestWakeLock();
-                generateWatermark(selectedExam.name);
-                activeStudentDisplay.innerText = selectedExam.name;
-                const devIndicator = document.getElementById('active-device-indicator');
-                if (devIndicator) devIndicator.innerText = `ID: ${DEVICE_ID}`;
-                updateViolationBadge();
-                initialScreenWidth = window.innerWidth;
-
-                setTimeout(() => {
-                    isExamActive = true;
-                    syncSubmitGraceVisibility();
-                    startFocusWatchdog();
-                }, 800);
-            } else {
+            // Pastikan tidak meluncurkan ujian secara paksa jika waktu sudah habis
+            const now = getAccurateNow();
+            if (targetExam.endTime && targetExam.endTime > 0 && now >= targetExam.endTime) {
+                blockedScreen.classList.add('hidden');
                 startScreen.classList.remove('hidden');
                 updateAllTimers();
+                showNoticeDialog('Kunci Dibuka', 'Status blokir telah dibuka, namun waktu ujian untuk mata pelajaran ini sudah selesai.');
+                return;
+            }
+
+            selectedExam = targetExam;
+            await activateExamSession();
+        }
+
+        async function loadProctorDashboardData() {
+            const blockedListEl = document.getElementById('proctor-blocked-list');
+            const logsListEl = document.getElementById('proctor-logs-list');
+
+            if (!APPS_SCRIPT_URL) {
+                blockedListEl.textContent = 'URL Apps Script belum dikonfigurasi.';
+                return;
+            }
+
+            const loading = document.createElement('p');
+            loading.className = 'text-slate-500 text-center py-2';
+            loading.textContent = 'Mengambil data dari server Google Spreadsheet...';
+            blockedListEl.replaceChildren(loading);
+
+            try {
+                const data = await callBackendApi({
+                    action: 'getProctorLogs',
+                    pin: activeProctorPin,
+                    limit: 60
+                }, 7000);
+
+                if (!data || data.status === 'error') {
+                    const errP = document.createElement('p');
+                    errP.className = 'text-red-600 text-center py-2 font-semibold';
+                    errP.textContent = (data && data.message) || 'Gagal memuat log server. Pastikan Apps Script sudah diperbarui ke v4.0.';
+                    blockedListEl.replaceChildren(errP);
+                    return;
+                }
+
+                const s = data.summary || {};
+                document.getElementById('stat-blocked').textContent = String(s.blocked ?? 0);
+                document.getElementById('stat-warning').textContent = String(s.warning ?? 0);
+                document.getElementById('stat-submitted').textContent = String(s.submitted ?? 0);
+                document.getElementById('stat-unblocked').textContent = String(s.unblocked ?? 0);
+
+                const blockedDevices = Array.isArray(data.blockedDevices) ? data.blockedDevices : [];
+                if (blockedDevices.length === 0) {
+                    const emptyP = document.createElement('p');
+                    emptyP.className = 'text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-center font-semibold';
+                    emptyP.textContent = '✅ Tidak ada perangkat yang terblokir saat ini.';
+                    blockedListEl.replaceChildren(emptyP);
+                } else {
+                    const items = blockedDevices.map(item => {
+                        const row = document.createElement('div');
+                        row.className = 'flex items-center justify-between gap-2 bg-white border border-red-200 rounded-lg p-2';
+
+                        const info = document.createElement('div');
+                        info.className = 'min-w-0';
+                        const title = document.createElement('div');
+                        title.className = 'font-bold text-slate-800 truncate';
+                        title.textContent = `${item.studentInfo && item.studentInfo !== '-' ? item.studentInfo + ' • ' : ''}${item.deviceId}`;
+                        const sub = document.createElement('div');
+                        sub.className = 'text-[10px] text-slate-500 truncate';
+                        sub.textContent = `${item.examName} (${item.time})`;
+                        info.append(title, sub);
+
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-[11px] font-bold shrink-0';
+                        btn.textContent = 'Buka Blokir';
+                        btn.addEventListener('click', async () => {
+                            btn.disabled = true;
+                            btn.textContent = '...';
+                            const res = await syncUnblockToBackend(item.examName, item.grade, activeProctorPin, 'reset', item.deviceId);
+                            if (res.ok) {
+                                if (item.deviceId === DEVICE_ID) {
+                                    examsList.forEach(ex => { if (ex.name === item.examName) clearExamState(ex); });
+                                    updateAllTimers();
+                                }
+                                loadProctorDashboardData();
+                            } else {
+                                btn.disabled = false;
+                                btn.textContent = 'Gagal';
+                            }
+                        });
+
+                        row.append(info, btn);
+                        return row;
+                    });
+                    blockedListEl.replaceChildren(...items);
+                }
+
+                const logs = Array.isArray(data.logs) ? data.logs : [];
+                if (logs.length === 0) {
+                    const emptyLog = document.createElement('p');
+                    emptyLog.className = 'text-slate-400 text-center py-2';
+                    emptyLog.textContent = 'Belum ada log aktivitas.';
+                    logsListEl.replaceChildren(emptyLog);
+                } else {
+                    const logNodes = logs.slice(0, 30).map(l => {
+                        const row = document.createElement('div');
+                        row.className = 'flex items-start justify-between gap-2 py-1 border-b border-slate-100 last:border-0';
+
+                        const left = document.createElement('div');
+                        left.className = 'min-w-0';
+                        const top = document.createElement('div');
+                        top.className = 'font-semibold text-slate-700 truncate';
+                        top.textContent = `${l.deviceId}${l.studentInfo && l.studentInfo !== '-' ? ' (' + l.studentInfo + ')' : ''} — ${l.examName}`;
+                        const desc = document.createElement('div');
+                        desc.className = 'text-slate-500 truncate';
+                        desc.textContent = `${l.time} • ${l.reason}`;
+                        left.append(top, desc);
+
+                        const badge = document.createElement('span');
+                        const st = String(l.status || '').toUpperCase();
+                        badge.className = st === 'BLOCKED'
+                            ? 'px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold shrink-0'
+                            : st === 'SUBMITTED'
+                                ? 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold shrink-0'
+                                : st === 'UNBLOCKED'
+                                    ? 'px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold shrink-0'
+                                    : 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-bold shrink-0';
+                        badge.textContent = st;
+
+                        row.append(left, badge);
+                        return row;
+                    });
+                    logsListEl.replaceChildren(...logNodes);
+                }
+            } catch (e) {
+                const errP = document.createElement('p');
+                errP.className = 'text-red-600 text-center py-2';
+                errP.textContent = 'Tidak dapat terhubung ke server Apps Script.';
+                blockedListEl.replaceChildren(errP);
             }
         }
 
-        // Inisialisasi saat halaman pertama kali dibuka
-        window.addEventListener('DOMContentLoaded', async () => {
+        async function resetLocalDeviceFromDashboard() {
+            examsList.forEach(e => clearExamState(e));
+            violationCount = 0;
+            violationLogs = [];
+            updateAllTimers();
+            if (APPS_SCRIPT_URL && examsList.length > 0) {
+                for (const ex of examsList) {
+                    await syncUnblockToBackend(ex.name, ex.grade, activeProctorPin, 'reset', DEVICE_ID);
+                }
+            }
+            closeProctorDialog();
+            showNoticeDialog('Reset Berhasil', 'Status pelanggaran & submit di perangkat ini telah direset ke awal.');
+        }
+
+        async function generatePinHashUI() {
+            const input = document.getElementById('new-pin-gen-input');
+            const out = document.getElementById('new-pin-gen-result');
+            const pin = input ? input.value.trim() : '';
+            if (pin.length < 4) {
+                out.textContent = 'PIN minimal 4 karakter.';
+                out.classList.remove('hidden');
+                return;
+            }
+            const salted = await computeSha256(pin + HASH_SALT);
+            out.textContent = `PROCTOR_PIN_HASH = '${salted}'`;
+            out.classList.remove('hidden');
+        }
+
+        // --- INISIALISASI HALAMAN ---
+        window.addEventListener('DOMContentLoaded', () => {
             const homeDevEl = document.getElementById('home-device-id');
-            if (homeDevEl) homeDevEl.innerText = DEVICE_ID;
+            if (homeDevEl) homeDevEl.textContent = DEVICE_ID;
+
+            const identityInput = document.getElementById('student-identity-input');
+            if (identityInput) {
+                try {
+                    const savedId = localStorage.getItem('cbt_student_identity');
+                    if (savedId) identityInput.value = savedId;
+                } catch (e) {}
+                identityInput.addEventListener('input', () => {
+                    try { localStorage.setItem('cbt_student_identity', identityInput.value.trim()); } catch (e) {}
+                });
+            }
+
+            proctorPinInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleProctorAction(proctorContext === 'home' ? 'dashboard' : 'chance');
+                }
+            });
+
             initGradeFilter();
-            await syncServerClock();
-            fetchExamData();
+
+            // Jalankan sinkron jam, flush antrean offline, dan ambil jadwal secara PARALEL (lebih cepat!)
+            syncServerClock();
+            flushPendingSyncQueue();
+            fetchExamData(false);
         });
     </script>
 </body>
