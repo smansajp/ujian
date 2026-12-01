@@ -147,18 +147,18 @@
                 </ul>
             </details>
 
-            <!-- Identitas Singkat Peserta (Opsional, Memudahkan Proktor) -->
+            <!-- Nomor Ujian Peserta (Opsional) -->
             <div class="mb-3.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
                 <label for="student-identity-input" class="text-[11px] font-bold text-slate-600 whitespace-nowrap flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                     </svg>
-                    Nama &amp; Kelas:
+                    Nomor Ujian:
                 </label>
                 <input id="student-identity-input"
                        type="text"
-                       maxlength="60"
-                       placeholder="Contoh: Ahmad - XII IPA 1 (untuk identitas log & watermark)"
+                       maxlength="40"
+                       placeholder="Contoh: XI-123"
                        class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800">
             </div>
 
@@ -824,7 +824,7 @@
             const el = document.getElementById('student-identity-input');
             const val = el ? el.value.trim() : '';
             if (val) return val;
-            try { return localStorage.getItem('cbt_student_identity') || '-'; } catch (e) { return '-'; }
+            try { return localStorage.getItem('cbt_exam_number') || '-'; } catch (e) { return '-'; }
         }
 
         // --- STABLE EXAM KEY & IN-MEMORY STATE CACHE ---
@@ -2542,11 +2542,11 @@
             const identityInput = document.getElementById('student-identity-input');
             if (identityInput) {
                 try {
-                    const savedId = localStorage.getItem('cbt_student_identity');
+                    const savedId = localStorage.getItem('cbt_exam_number');
                     if (savedId) identityInput.value = savedId;
                 } catch (e) {}
                 identityInput.addEventListener('input', () => {
-                    try { localStorage.setItem('cbt_student_identity', identityInput.value.trim()); } catch (e) {}
+                    try { localStorage.setItem('cbt_exam_number', identityInput.value.trim()); } catch (e) {}
                 });
             }
 
