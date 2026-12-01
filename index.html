@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <title>Portal Ujian - SMAN 1 Banda Aceh</title>
+    <title>Portal Ujian CBT - SMAN 1 Banda Aceh</title>
     <!-- Tailwind CSS untuk tata letak modern -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -107,11 +107,11 @@
                      alt="Logo Sekolah" 
                      class="h-16 md:h-20 mx-auto mb-2.5 drop-shadow-md rounded-lg object-contain" 
                      onerror="this.style.display='none'">
-                <h1 class="text-xl md:text-3xl font-extrabold text-blue-900 tracking-tight">Portal Ujian</h1>
+                <h1 class="text-xl md:text-3xl font-extrabold text-blue-900 tracking-tight">Portal Ujian CBT Terproteksi</h1>
                 <h2 class="text-sm md:text-lg font-semibold text-slate-600">SMAN 1 Banda Aceh</h2>
                 <div class="inline-flex items-center gap-1.5 mt-2 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold rounded-full">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                    Sistem Anti-Kecurangan Mobile v3.1
+                    Sistem Anti-Kecurangan Mobile v3.2
                 </div>
             </div>
 
@@ -140,7 +140,10 @@
                         </svg>
                         Pilih Mata Pelajaran
                     </h3>
-                    <span id="current-time-clock" class="text-xs font-mono font-bold text-slate-500">00:00:00 WIB</span>
+                    <div class="flex items-center gap-2">
+                        <span id="time-sync-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-500">Sinkron Jam...</span>
+                        <span id="current-time-clock" class="text-xs font-mono font-bold text-slate-600">00:00:00 WIB</span>
+                    </div>
                 </div>
 
                 <!-- Filter Jenjang / Kelas (X, XI, XII) -->
@@ -340,7 +343,7 @@
                 Waktu pengerjaan mata pelajaran ini telah habis. Sistem telah menutup akses Google Form untuk mencegah pengisian susulan.
             </p>
             <p class="text-xs text-slate-400 mb-6">
-                Pastikan Anda telah menekan tombol Kirim/Submit sebelumnya. Silakan tinggalkan ruang ujian dengan tertib sesuai instruksi pengawas.
+                Pastikan Anda telah menekan tombol Kirim/Submit sebelumnya. Jika jam pada HP Anda tidak akurat, silakan atur ke <strong>Tanggal &amp; Waktu Otomatis</strong> lalu muat ulang.
             </p>
             <button type="button" onclick="location.reload()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold py-2.5 px-5 rounded-lg border border-slate-700">
                 Kembali ke Beranda Ujian
@@ -425,11 +428,88 @@
         const PROCTOR_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
         const HASH_SALT = '_cbt_sman1_salt';
 
-        // Selisih waktu server vs lokal perangkat
+        // Selisih waktu server vs lokal perangkat (dalam milidetik)
         let serverTimeOffsetMs = 0;
+        let isServerTimeSynced = false;
 
         function getAccurateNow() {
             return Date.now() + serverTimeOffsetMs;
+        }
+
+        // --- SINKRONISASI JAM INTERNET (ANTI JAM HP SISWA SALAH / DIMANIPULASI) ---
+        async function syncServerClock() {
+            const syncBadge = document.getElementById('time-sync-badge');
+            const endpoints = [
+                window.location.origin + '/?_time_ping=' + Date.now(),
+                'https://worldtimeapi.org/api/timezone/Asia/Jakarta',
+                'https://timeapi.io/api/Time/current/zone?timeZone=Asia/Jakarta'
+            ];
+
+            // 1. Coba ambil HTTP Date header dari origin sendiri (paling cepat & akurat)
+            try {
+                if (window.location.protocol.startsWith('http')) {
+                    const t0 = Date.now();
+                    const res = await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
+                    const t1 = Date.now();
+                    const dateHdr = res.headers.get('Date');
+                    if (dateHdr) {
+                        const srvMs = new Date(dateHdr).getTime() + Math.round((t1 - t0) / 2);
+                        if (!isNaN(srvMs) && srvMs > 1700000000000) {
+                            serverTimeOffsetMs = srvMs - Date.now();
+                            isServerTimeSynced = true;
+                            updateSyncBadgeUI(true);
+                            return;
+                        }
+                    }
+                }
+            } catch (e) {}
+
+            // 2. Fallback ke Public Time API (WIB / Asia/Jakarta) jika dibuka dari file:// atau header diblokir
+            for (let i = 1; i < endpoints.length; i++) {
+                try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 3500);
+                    const t0 = Date.now();
+                    const res = await fetch(endpoints[i], { cache: 'no-store', signal: controller.signal });
+                    const t1 = Date.now();
+                    clearTimeout(timer);
+                    if (res.ok) {
+                        const json = await res.json();
+                        const isoStr = json.datetime || json.dateTime;
+                        if (isoStr) {
+                            // Jika timeapi.io tanpa offset, tambahkan +07:00
+                            const normalizedIso = (isoStr.includes('+') || isoStr.endsWith('Z')) ? isoStr : (isoStr + '+07:00');
+                            const srvMs = new Date(normalizedIso).getTime() + Math.round((t1 - t0) / 2);
+                            if (!isNaN(srvMs) && srvMs > 1700000000000) {
+                                serverTimeOffsetMs = srvMs - Date.now();
+                                isServerTimeSynced = true;
+                                updateSyncBadgeUI(true);
+                                return;
+                            }
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            updateSyncBadgeUI(false);
+        }
+
+        function updateSyncBadgeUI(synced) {
+            const badge = document.getElementById('time-sync-badge');
+            if (!badge) return;
+            const driftMinutes = Math.round(Math.abs(serverTimeOffsetMs) / 60000);
+            if (synced) {
+                if (driftMinutes >= 2) {
+                    badge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300";
+                    badge.innerText = `Jam HP dikoreksi (${driftMinutes}m)`;
+                } else {
+                    badge.className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200";
+                    badge.innerText = "Jam Sinkron";
+                }
+            } else {
+                badge.className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-500";
+                badge.innerText = "Jam Perangkat";
+            }
         }
 
         // --- KRIPTOGRAFI HASH SHA-256 ---
@@ -597,11 +677,35 @@
         let submitGracePeriodActive = false;
         let initialScreenWidth = window.innerWidth;
 
-        // Jam Real-time di halaman utama
+        // Jam Real-time di halaman utama (selalu tampilkan dalam WIB / Asia/Jakarta)
         setInterval(() => {
             const now = new Date(getAccurateNow());
-            currentTimeClock.innerText = now.toLocaleTimeString('id-ID') + ' WIB';
+            try {
+                currentTimeClock.innerText = now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB';
+            } catch (e) {
+                currentTimeClock.innerText = now.toLocaleTimeString('id-ID') + ' WIB';
+            }
         }, 1000);
+
+        // --- KONVERSI WAKTU KE ZONA WIB (UTC+7) AGAR KEBAL ZONA WAKTU HP SISWA ---
+        function buildWibTimestamp(year, monthZeroBased, day, hour, minute, second) {
+            // Bangun ISO string dengan eksplisit +07:00 (WIB) sehingga zona waktu HP siswa (WITA/WIT/UTC) tidak menggeser jam ujian
+            const pad = (n) => String(n).padStart(2, '0');
+            const iso = `${year}-${pad(monthZeroBased + 1)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}+07:00`;
+            const parsed = new Date(iso).getTime();
+            if (!isNaN(parsed) && parsed > 0) return parsed;
+            return new Date(year, monthZeroBased, day, hour, minute, second).getTime();
+        }
+
+        function getTodayWibParts() {
+            // Ambil tahun, bulan, tanggal hari ini menurut WIB (UTC+7)
+            const wibDate = new Date(getAccurateNow() + (7 * 3600 * 1000));
+            return {
+                year: wibDate.getUTCFullYear(),
+                month: wibDate.getUTCMonth(),
+                day: wibDate.getUTCDate()
+            };
+        }
 
         // --- PARSER TANGGAL & JAM UNIVERSAL (MENDUKUNG FORMAT INDONESIA & SPREADSHEET) ---
         function parseStringDateFlexible(rawStr) {
@@ -611,13 +715,22 @@
             // 1. Format Indonesia / Eropa: DD/MM/YYYY [HH:mm[:ss]] atau DD-MM-YYYY [HH.mm[.ss]]
             const idMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[\s,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/);
             if (idMatch) {
-                const day = parseInt(idMatch[1], 10);
-                const month = parseInt(idMatch[2], 10) - 1;
+                let first = parseInt(idMatch[1], 10);
+                let second = parseInt(idMatch[2], 10);
                 const year = parseInt(idMatch[3], 10);
                 const hour = idMatch[4] ? parseInt(idMatch[4], 10) : 0;
                 const minute = idMatch[5] ? parseInt(idMatch[5], 10) : 0;
-                const second = idMatch[6] ? parseInt(idMatch[6], 10) : 0;
-                const dt = new Date(year, month, day, hour, minute, second).getTime();
+                const secondSec = idMatch[6] ? parseInt(idMatch[6], 10) : 0;
+
+                // Deteksi cerdas DD/MM/YYYY vs MM/DD/YYYY (jika second > 12 berarti format US MM/DD/YYYY)
+                let day = first;
+                let month = second - 1;
+                if (second > 12 && first <= 12) {
+                    month = first - 1;
+                    day = second;
+                }
+
+                const dt = buildWibTimestamp(year, month, day, hour, minute, secondSec);
                 if (!isNaN(dt) && dt > 0) return dt;
             }
 
@@ -629,23 +742,23 @@
                 const day = parseInt(isoMatch[3], 10);
                 const hour = isoMatch[4] ? parseInt(isoMatch[4], 10) : 0;
                 const minute = isoMatch[5] ? parseInt(isoMatch[5], 10) : 0;
-                const second = isoMatch[6] ? parseInt(isoMatch[6], 10) : 0;
-                const dt = new Date(year, month, day, hour, minute, second).getTime();
+                const secondSec = isoMatch[6] ? parseInt(isoMatch[6], 10) : 0;
+                const dt = buildWibTimestamp(year, month, day, hour, minute, secondSec);
                 if (!isNaN(dt) && dt > 0) return dt;
             }
 
-            // 3. Format Hanya Jam (misal: "08:00" atau "10:30:00" atau "08.00") -> Asumsikan hari ini
+            // 3. Format Hanya Jam (misal: "08:00" atau "10:30:00" atau "08.00") -> Tempelkan ke tanggal hari ini (WIB)
             const timeOnlyMatch = s.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/);
             if (timeOnlyMatch) {
-                const now = new Date(getAccurateNow());
+                const today = getTodayWibParts();
                 const hour = parseInt(timeOnlyMatch[1], 10);
                 const minute = parseInt(timeOnlyMatch[2], 10);
-                const second = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
-                const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, second).getTime();
+                const secondSec = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
+                const dt = buildWibTimestamp(today.year, today.month, today.day, hour, minute, secondSec);
                 if (!isNaN(dt) && dt > 0) return dt;
             }
 
-            // 4. Fallback standar JavaScript Date (untuk format teks Inggris seperti "Dec 1, 2026 08:00:00")
+            // 4. Fallback standar JavaScript Date
             const nativeParsed = new Date(s).getTime();
             return (!isNaN(nativeParsed) && nativeParsed > 0) ? nativeParsed : 0;
         }
@@ -654,6 +767,7 @@
             if (!cell) return 0;
 
             // Prioritas 1: Format bawaan Google Visualization API: "Date(2026,11,1,8,0,0)"
+            // Format ini paling kebal terhadap perbedaan Locale (US/ID) karena angka tahun, bulan, tanggal terpisah!
             if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
                 const nums = cell.v.match(/\d+/g);
                 if (nums && nums.length >= 3) {
@@ -664,16 +778,15 @@
                     const minute = nums[4] ? parseInt(nums[4], 10) : 0;
                     const second = nums[5] ? parseInt(nums[5], 10) : 0;
 
-                    // Jika cell hanya berupa Time-of-Day di Sheets (tahun 1899), tempelkan ke tanggal hari ini
                     if (year <= 1900) {
-                        const now = new Date(getAccurateNow());
-                        return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, second).getTime();
+                        const today = getTodayWibParts();
+                        return buildWibTimestamp(today.year, today.month, today.day, hour, minute, second);
                     }
-                    return new Date(year, month, day, hour, minute, second).getTime();
+                    return buildWibTimestamp(year, month, day, hour, minute, second);
                 }
             }
 
-            // Prioritas 2: Parsing teks terformat (cell.f) dengan dukungan DD/MM/YYYY Indonesia
+            // Prioritas 2: Parsing teks terformat (cell.f)
             if (cell.f) {
                 const parsedF = parseStringDateFlexible(cell.f);
                 if (parsedF > 0) return parsedF;
@@ -738,11 +851,15 @@
 
         async function tryFetchFallback() {
             try {
-                const response = await fetch(SHEET_URL);
+                const response = await fetch(SHEET_URL, { cache: 'no-store' });
                 const serverDateHdr = response.headers.get('Date');
                 if (serverDateHdr) {
                     const srvMs = new Date(serverDateHdr).getTime();
-                    if (!isNaN(srvMs)) serverTimeOffsetMs = srvMs - Date.now();
+                    if (!isNaN(srvMs)) {
+                        serverTimeOffsetMs = srvMs - Date.now();
+                        isServerTimeSynced = true;
+                        updateSyncBadgeUI(true);
+                    }
                 }
                 const text = await response.text();
                 const jsonString = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
@@ -890,7 +1007,10 @@
             }
 
             try {
-                localStorage.setItem('cbt_cached_exams', JSON.stringify(examsList));
+                localStorage.setItem('cbt_cached_exams', JSON.stringify({
+                    savedAt: getAccurateNow(),
+                    exams: examsList
+                }));
             } catch(e) {}
 
             renderExams();
@@ -901,10 +1021,14 @@
 
         function showFetchError(subMessage) {
             try {
-                const cached = localStorage.getItem('cbt_cached_exams');
-                if (cached) {
-                    examsList = JSON.parse(cached);
-                    if (examsList && examsList.length > 0) {
+                const rawCached = localStorage.getItem('cbt_cached_exams');
+                if (rawCached) {
+                    const parsedCache = JSON.parse(rawCached);
+                    const cachedList = Array.isArray(parsedCache) ? parsedCache : parsedCache.exams;
+                    const cacheAgeMs = parsedCache.savedAt ? (getAccurateNow() - parsedCache.savedAt) : 0;
+                    // Hanya gunakan cache jika umurnya kurang dari 6 jam agar jadwal kemarin tidak muncul
+                    if (cachedList && cachedList.length > 0 && cacheAgeMs < (6 * 3600 * 1000)) {
+                        examsList = cachedList;
                         renderExams();
                         if (checkTimeInterval) clearInterval(checkTimeInterval);
                         checkTimeInterval = setInterval(updateAllTimers, 1000);
@@ -1021,7 +1145,6 @@
                     return;
                 }
 
-                // Cek validitas timestamp agar tidak salah menganggap "Selesai" jika kolom waktu kosong/belum terbaca
                 const hasValidStart = exam.startTime && exam.startTime > 0;
                 const hasValidEnd = exam.endTime && exam.endTime > 0;
 
@@ -1089,6 +1212,23 @@
             if (!exam) return;
 
             unlockAudioContext();
+
+            // Pastikan jam server sudah tersinkronisasi sebelum mengecek batas waktu masuk ujian
+            if (!isServerTimeSynced) {
+                await syncServerClock();
+            }
+
+            const now = getAccurateNow();
+            if (exam.startTime && exam.startTime > 0 && now < exam.startTime) {
+                alert("⏳ Ujian ini belum dimulai. Silakan tunggu hingga jadwal mulai tiba.");
+                updateAllTimers();
+                return;
+            }
+            if (exam.endTime && exam.endTime > 0 && now >= exam.endTime) {
+                alert("⛔ Waktu ujian untuk mata pelajaran ini telah berakhir.\n\nJika Anda yakin ujian masih berlangsung, pastikan pengaturan 'Tanggal & Waktu Otomatis' di HP Anda aktif lalu muat ulang halaman.");
+                updateAllTimers();
+                return;
+            }
 
             const storageKey = `cbt_exam_state_${exam.id}`;
             try {
@@ -1688,10 +1828,11 @@
         }
 
         // Inisialisasi saat halaman pertama kali dibuka
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener('DOMContentLoaded', async () => {
             const homeDevEl = document.getElementById('home-device-id');
             if (homeDevEl) homeDevEl.innerText = DEVICE_ID;
             initGradeFilter();
+            await syncServerClock();
             fetchExamData();
         });
     </script>
