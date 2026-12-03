@@ -141,6 +141,7 @@
                 </summary>
                 <ul class="list-disc ml-5 mt-1.5 space-y-0.5 text-slate-700">
                     <li>Aktifkan mode <strong>Jangan Ganggu (Do Not Disturb)</strong> agar notifikasi tidak memicu pelanggaran.</li>
+                    <li>Disarankan sudah <a href="https://accounts.google.com" target="_blank" rel="noopener noreferrer" class="underline font-bold text-blue-700 hover:text-blue-900">login akun Google</a> di browser sebelum ujian agar progres jawaban tersimpan otomatis saat sinyal putus.</li>
                     <li>Dilarang pindah aplikasi, membuka <em>chat bubble/floating app</em>, tombol Back, atau <em>split-screen</em>.</li>
                     <li>Batas maksimal pelanggaran <strong>3 kali</strong>, setelah itu ujian <strong>terkunci otomatis</strong> di server &amp; perangkat.</li>
                     <li>Setelah menekan <strong>Kirim / Submit</strong> di Google Form, tekan tombol <strong>Sudah Submit</strong> di bilah atas.</li>
@@ -253,7 +254,7 @@
                 </div>
 
                 <button type="button"
-                        onclick="reloadExamFrame()"
+                        onclick="openReloadConfirmDialog()"
                         title="Muat ulang form jika jaringan melambat"
                         class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition active:scale-95">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -295,6 +296,7 @@
 
             <iframe id="exam-frame"
                     src="about:blank"
+                    sandbox="allow-scripts allow-forms allow-same-origin"
                     allow="fullscreen; camera; microphone"
                     allowfullscreen
                     class="transition-all duration-300">
@@ -467,6 +469,31 @@
 
 
     <!-- ========================================== -->
+    <!-- 7b. NATIVE <DIALOG> KONFIRMASI MUAT ULANG  -->
+    <!-- ========================================== -->
+    <dialog id="reload-confirm-dialog" aria-labelledby="reload-confirm-title">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-[92vw] text-slate-800 shadow-2xl border border-slate-200">
+            <h1 id="reload-confirm-title" class="text-base font-extrabold text-slate-900 mb-2 flex items-center gap-2">
+                <span class="w-7 h-7 rounded-full bg-amber-100 text-amber-700 inline-flex items-center justify-center text-sm">!</span>
+                Muat Ulang Lembar Soal?
+            </h1>
+            <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                Jika jaringan hanya putus sebentar, cukup tunggu sinyal pulih lalu tekan <strong>Kirim</strong> tanpa memuat ulang.
+                Memuat ulang form dapat menghapus jawaban yang belum tersimpan apabila Anda <strong>belum login akun Google</strong>.
+            </p>
+            <form method="dialog" class="flex gap-2 justify-end">
+                <button value="cancel" autofocus class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 transition">
+                    Batal
+                </button>
+                <button value="confirm" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow transition">
+                    Tetap Muat Ulang
+                </button>
+            </form>
+        </div>
+    </dialog>
+
+
+    <!-- ========================================== -->
     <!-- 8. NATIVE <DIALOG> PESAN / NOTICE          -->
     <!-- ========================================== -->
     <dialog id="notice-dialog" aria-labelledby="notice-dialog-title">
@@ -610,8 +637,6 @@
     <!-- ========================================== -->
     <script>
         // --- KONFIGURASI SISTEM ---
-        const SHEET_ID = '1JCSHxgRl2IsKgXg2Y5kz0oQH309YUeZzLF-Es0cBOJs';
-        const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzg840s9CYK3PgYJ9-FGzqyFfg6rY8alS6Hr8Gz53V9dGJqLK4Mpa_4b13HuMHsrEpIBA/exec';
 
         const MAX_VIOLATIONS = 3;
@@ -1008,17 +1033,20 @@
             }
         }
 
-        async function checkServerBlockStatus(examName) {
-            if (!APPS_SCRIPT_URL) return false;
+        async function requestExamAccess(exam) {
+            if (!APPS_SCRIPT_URL || !exam) {
+                return { status: 'error', message: 'Konfigurasi server ujian tidak tersedia.' };
+            }
             try {
                 const data = await callBackendApi({
-                    action: 'checkStatus',
+                    action: 'startExam',
                     deviceId: DEVICE_ID,
-                    examName: examName
-                }, 4000);
-                return Boolean(data && data.blocked === true);
+                    examName: exam.name,
+                    grade: exam.grade || 'SEMUA'
+                }, 6000);
+                return data || { status: 'error', message: 'Respons server tidak valid.' };
             } catch (e) {
-                return false;
+                return { status: 'error', code: 'NETWORK_ERROR', message: 'Gagal terhubung ke server ujian. Periksa koneksi internet Anda.' };
             }
         }
 
@@ -1030,6 +1058,7 @@
         const timeoutScreen = document.getElementById('timeout-screen');
         const submittedScreen = document.getElementById('submitted-screen');
         const submitConfirmDialog = document.getElementById('submit-confirm-dialog');
+        const reloadConfirmDialog = document.getElementById('reload-confirm-dialog');
         const noticeDialog = document.getElementById('notice-dialog');
         const proctorDialog = document.getElementById('proctor-dialog');
 
@@ -1099,128 +1128,8 @@
             }
         }
 
-        // --- KONVERSI WAKTU WIB (UTC+7) ---
-        function buildWibTimestamp(year, monthZeroBased, day, hour, minute, second) {
-            if (monthZeroBased < 0 || monthZeroBased > 11 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
-                return 0;
-            }
-            const pad = (n) => String(n).padStart(2, '0');
-            const iso = `${year}-${pad(monthZeroBased + 1)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}+07:00`;
-            const parsed = new Date(iso).getTime();
-            return (!isNaN(parsed) && parsed > 0) ? parsed : 0;
-        }
-
-        function getTodayWibParts() {
-            const wibDate = new Date(getAccurateNow() + (7 * 3600 * 1000));
-            return {
-                year: wibDate.getUTCFullYear(),
-                month: wibDate.getUTCMonth(),
-                day: wibDate.getUTCDate()
-            };
-        }
-
-        function parseStringDateFlexible(rawStr) {
-            if (!rawStr) return 0;
-            let s = String(rawStr).trim().replace(/\s+/g, ' ').replace(/\s*WIB$/i, '');
-
-            let ampm = null;
-            const ampmMatch = s.match(/\s+(AM|PM)$/i);
-            if (ampmMatch) {
-                ampm = ampmMatch[1].toUpperCase();
-                s = s.slice(0, -ampmMatch[0].length).trim();
-            }
-
-            const applyAmPm = (h) => {
-                if (!ampm) return h;
-                if (ampm === 'PM' && h < 12) return h + 12;
-                if (ampm === 'AM' && h === 12) return 0;
-                return h;
-            };
-
-            // 1. DD/MM/YYYY [HH:mm[:ss]]
-            const idMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[\s,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/);
-            if (idMatch) {
-                const first = parseInt(idMatch[1], 10);
-                const second = parseInt(idMatch[2], 10);
-                const year = parseInt(idMatch[3], 10);
-                const hour = applyAmPm(idMatch[4] ? parseInt(idMatch[4], 10) : 0);
-                const minute = idMatch[5] ? parseInt(idMatch[5], 10) : 0;
-                const sec = idMatch[6] ? parseInt(idMatch[6], 10) : 0;
-
-                let day = first;
-                let month = second - 1;
-                if (second > 12 && first <= 12) {
-                    month = first - 1;
-                    day = second;
-                }
-                const dt = buildWibTimestamp(year, month, day, hour, minute, sec);
-                if (dt > 0) return dt;
-            }
-
-            // 2. YYYY-MM-DD [HH:mm[:ss]]
-            const isoMatch = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[\s,T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?)?$/);
-            if (isoMatch) {
-                const year = parseInt(isoMatch[1], 10);
-                const month = parseInt(isoMatch[2], 10) - 1;
-                const day = parseInt(isoMatch[3], 10);
-                const hour = applyAmPm(isoMatch[4] ? parseInt(isoMatch[4], 10) : 0);
-                const minute = isoMatch[5] ? parseInt(isoMatch[5], 10) : 0;
-                const sec = isoMatch[6] ? parseInt(isoMatch[6], 10) : 0;
-                const dt = buildWibTimestamp(year, month, day, hour, minute, sec);
-                if (dt > 0) return dt;
-            }
-
-            // 3. Hanya Jam (08:00 / 08.00 / 13:30:00)
-            const timeOnlyMatch = s.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/);
-            if (timeOnlyMatch) {
-                const today = getTodayWibParts();
-                const hour = applyAmPm(parseInt(timeOnlyMatch[1], 10));
-                const minute = parseInt(timeOnlyMatch[2], 10);
-                const sec = timeOnlyMatch[3] ? parseInt(timeOnlyMatch[3], 10) : 0;
-                const dt = buildWibTimestamp(today.year, today.month, today.day, hour, minute, sec);
-                if (dt > 0) return dt;
-            }
-
-            const nativeParsed = new Date(s).getTime();
-            return (!isNaN(nativeParsed) && nativeParsed > 0) ? nativeParsed : 0;
-        }
-
-        function parseGoogleDate(cell) {
-            if (!cell) return 0;
-
-            if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
-                const nums = cell.v.match(/\d+/g);
-                if (nums && nums.length >= 3) {
-                    const year = parseInt(nums[0], 10);
-                    const month = parseInt(nums[1], 10);
-                    const day = parseInt(nums[2], 10);
-                    const hour = nums[3] ? parseInt(nums[3], 10) : 0;
-                    const minute = nums[4] ? parseInt(nums[4], 10) : 0;
-                    const second = nums[5] ? parseInt(nums[5], 10) : 0;
-
-                    if (year <= 1900) {
-                        const today = getTodayWibParts();
-                        return buildWibTimestamp(today.year, today.month, today.day, hour, minute, second);
-                    }
-                    return buildWibTimestamp(year, month, day, hour, minute, second);
-                }
-            }
-
-            if (cell.f) {
-                const parsedF = parseStringDateFlexible(cell.f);
-                if (parsedF > 0) return parsedF;
-            }
-            if (cell.v !== null && cell.v !== undefined) {
-                const parsedV = parseStringDateFlexible(cell.v);
-                if (parsedV > 0) return parsedV;
-            }
-            return 0;
-        }
-
-        // --- 1. SINKRONISASI DATA DARI SPREADSHEET (AMAN & TANPA LEAK) ---
-        let activeJsonpCallback = null;
-
-        function fetchExamData(manualRefresh = false) {
+        // --- 1. SINKRONISASI JADWAL VIA PROXY BACKEND (TANPA EKSPOS URL SPREADSHEET) ---
+        async function fetchExamData(manualRefresh = false) {
             const cacheBadge = document.getElementById('cache-notice-badge');
             if (cacheBadge) cacheBadge.classList.add('hidden');
 
@@ -1232,83 +1141,19 @@
             loadingBox.textContent = '⏳ Menghubungkan ke jadwal ujian sekolah...';
             examsContainer.replaceChildren(loadingBox);
 
-            if (activeJsonpCallback && window[activeJsonpCallback]) {
-                window[activeJsonpCallback] = () => {};
-            }
-
-            const callbackName = 'gvizCallback_' + Math.floor(Math.random() * 1000000);
-            activeJsonpCallback = callbackName;
-            const scriptId = 'gviz-jsonp-script';
-
-            const oldScript = document.getElementById(scriptId);
-            if (oldScript) oldScript.remove();
-
-            let hasSettled = false;
-            const cleanup = () => {
-                if (refreshBtn) refreshBtn.classList.remove('animate-spin');
-                if (window[callbackName]) {
-                    try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
-                }
-            };
-
-            const timeoutTimer = setTimeout(() => {
-                if (hasSettled) return;
-                hasSettled = true;
-                cleanup();
-                tryFetchFallback();
-            }, 5500);
-
-            window[callbackName] = function(data) {
-                if (hasSettled) return;
-                hasSettled = true;
-                clearTimeout(timeoutTimer);
-                cleanup();
-
-                try {
-                    processSpreadsheetData(data);
-                } catch (err) {
-                    console.error('Gagal memproses data spreadsheet:', err);
-                    showFetchError(err && err.message ? err.message : 'Format data di Spreadsheet tidak sesuai.');
-                }
-            };
-
-            const script = document.createElement('script');
-            script.id = scriptId;
-            script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=responseHandler:${callbackName}&_t=${Date.now()}`;
-            script.onerror = function() {
-                if (hasSettled) return;
-                hasSettled = true;
-                clearTimeout(timeoutTimer);
-                cleanup();
-                tryFetchFallback();
-            };
-            document.body.appendChild(script);
-        }
-
-        async function tryFetchFallback() {
-            const refreshBtn = document.getElementById('refresh-schedule-btn');
             try {
-                const t0 = Date.now();
-                const response = await fetch(SHEET_URL, {
-                    cache: 'no-store',
-                    signal: createTimeoutSignal(6000)
-                });
-                const t1 = Date.now();
-                const serverDateHdr = response.headers.get('Date');
-                if (serverDateHdr) {
-                    applyServerTimeSample(new Date(serverDateHdr).getTime(), t1 - t0);
+                const params = { action: 'getExams' };
+                if (manualRefresh) params.refresh = '1';
+                const data = await callBackendApi(params, 8000);
+
+                if (!data || data.status !== 'success' || !Array.isArray(data.exams)) {
+                    throw new Error((data && data.message) || 'Jadwal ujian belum tersedia atau backend belum diperbarui.');
                 }
-                const text = await response.text();
-                const startIdx = text.indexOf('{');
-                const endIdx = text.lastIndexOf('}');
-                if (startIdx === -1 || endIdx <= startIdx) {
-                    throw new Error('Spreadsheet belum dibagikan publik atau respons tidak valid.');
-                }
-                const data = JSON.parse(text.slice(startIdx, endIdx + 1));
-                processSpreadsheetData(data);
+
+                processExamsPayload(data.exams);
             } catch (err) {
-                console.error('Fallback fetch gagal:', err);
-                showFetchError('Pastikan koneksi internet aktif dan Spreadsheet dapat diakses publik.');
+                console.error('Gagal memuat jadwal ujian:', err);
+                showFetchError(err && err.message ? err.message : 'Pastikan koneksi internet aktif dan layanan backend CBT tersedia.');
             } finally {
                 if (refreshBtn) refreshBtn.classList.remove('animate-spin');
             }
@@ -1389,68 +1234,27 @@
             }
         }
 
-        function processSpreadsheetData(data) {
-            if (data && data.status === 'error') {
-                const msg = (data.errors && data.errors[0] && data.errors[0].detailed_message) || 'Akses Spreadsheet ditolak.';
-                throw new Error(msg);
-            }
-            if (!data || !data.table || !data.table.rows || data.table.rows.length === 0) {
-                throw new Error('Spreadsheet jadwal masih kosong.');
+        function processExamsPayload(rawExams) {
+            if (!Array.isArray(rawExams) || rawExams.length === 0) {
+                throw new Error('Jadwal ujian masih kosong.');
             }
 
-            const rows = data.table.rows;
             examsList = [];
-
-            rows.forEach((r, idx) => {
-                const row = r.c;
-                if (!row) return;
-
-                let grade = 'SEMUA';
-                let name = '';
-                let rawLink = '';
-                let startCell = null;
-                let endCell = null;
-
-                const col1Val = (row[1] && row[1].v) ? String(row[1].v).trim() : '';
-                const col2Val = (row[2] && row[2].v) ? String(row[2].v).trim() : '';
-
-                if (/^https?:\/\//i.test(col2Val)) {
-                    grade = normalizeGrade(row[0] ? (row[0].f || row[0].v) : '');
-                    name = col1Val;
-                    rawLink = col2Val;
-                    startCell = row[3];
-                    endCell = row[4];
-                } else if (/^https?:\/\//i.test(col1Val)) {
-                    name = (row[0] && row[0].v) ? String(row[0].v).trim() : '';
-                    rawLink = col1Val;
-                    startCell = row[2];
-                    endCell = row[3];
-                    if (row[4] && (row[4].f || row[4].v)) {
-                        grade = normalizeGrade(row[4].f || row[4].v);
-                    }
-                } else {
-                    return;
-                }
-
-                const safeUrl = normalizeSafeExamUrl(rawLink);
-                if (!name || !safeUrl) return;
-
-                const startStr = startCell ? (startCell.f || startCell.v || '') : '';
-                const endStr = endCell ? (endCell.f || endCell.v || '') : '';
-                const startTime = parseGoogleDate(startCell);
-                const endTime = parseGoogleDate(endCell);
-
+            rawExams.forEach((item, idx) => {
+                if (!item || !item.name) return;
+                const grade = normalizeGrade(item.grade || 'SEMUA');
+                const id = (item.id !== undefined && item.id !== null) ? item.id : idx;
                 examsList.push({
-                    id: idx,
-                    storageKey: computeStableExamKey(grade, name),
-                    legacyStorageKey: `cbt_exam_state_${idx}`,
+                    id,
+                    storageKey: computeStableExamKey(grade, item.name),
+                    legacyStorageKey: `cbt_exam_state_${id}`,
                     grade,
-                    name,
-                    url: safeUrl,
-                    startStr: String(startStr),
-                    endStr: String(endStr),
-                    startTime,
-                    endTime
+                    name: String(item.name).trim(),
+                    url: '',
+                    startStr: String(item.startStr || ''),
+                    endStr: String(item.endStr || ''),
+                    startTime: Number(item.startTime) || 0,
+                    endTime: Number(item.endTime) || 0
                 });
             });
 
@@ -1459,9 +1263,11 @@
             }
 
             try {
+                // Simpan cache tanpa menyertakan URL form
+                const cacheSafeList = examsList.map(({ url, ...rest }) => rest);
                 localStorage.setItem('cbt_cached_exams', JSON.stringify({
                     savedAt: getAccurateNow(),
-                    exams: examsList
+                    exams: cacheSafeList
                 }));
             } catch (e) {}
 
@@ -1481,6 +1287,7 @@
                     if (cachedList && cachedList.length > 0 && cacheAgeMs < (6 * 3600 * 1000)) {
                         examsList = cachedList.map(e => ({
                             ...e,
+                            url: '',
                             storageKey: e.storageKey || computeStableExamKey(e.grade, e.name),
                             legacyStorageKey: e.legacyStorageKey || `cbt_exam_state_${e.id}`
                         }));
@@ -1504,7 +1311,7 @@
 
             const pSub = document.createElement('p');
             pSub.className = 'text-xs mt-1 text-slate-600';
-            pSub.textContent = subMessage || 'Pastikan Spreadsheet diatur "Siapa saja yang memiliki link dapat melihat".';
+            pSub.textContent = subMessage || 'Pastikan koneksi internet aktif dan layanan backend CBT tersedia.';
 
             const retryBtn = document.createElement('button');
             retryBtn.type = 'button';
@@ -1735,6 +1542,7 @@
 
         function closeAllDialogs() {
             if (submitConfirmDialog && submitConfirmDialog.open) submitConfirmDialog.close('cancel');
+            if (reloadConfirmDialog && reloadConfirmDialog.open) reloadConfirmDialog.close('cancel');
             if (noticeDialog && noticeDialog.open) noticeDialog.close('ok');
             if (proctorDialog && proctorDialog.open) proctorDialog.close();
         }
@@ -1785,16 +1593,26 @@
                 violationCount = savedState.violationCount || 0;
                 violationLogs = [...(savedState.violationLogs || [])];
 
-                if (APPS_SCRIPT_URL) {
-                    const isServerBlocked = await checkServerBlockStatus(exam.name);
-                    if (isServerBlocked) {
-                        selectedExam = exam;
-                        writeExamState(exam, { isBlocked: true });
-                        showBlockedScreen(exam.name, 'Terekam permanen di Server Spreadsheet');
-                        return;
-                    }
+                const access = await requestExamAccess(exam);
+                if (access && access.blocked) {
+                    selectedExam = exam;
+                    writeExamState(exam, { isBlocked: true });
+                    showBlockedScreen(exam.name, 'Terekam permanen di Server');
+                    return;
+                }
+                if (!access || access.status === 'error' || !access.allowed || !access.url) {
+                    showNoticeDialog('Tidak Dapat Masuk Ujian', (access && access.message) || 'Ujian belum tersedia atau akses ditolak oleh server.');
+                    updateAllTimers();
+                    return;
                 }
 
+                const safeUrl = normalizeSafeExamUrl(access.url);
+                if (!safeUrl) {
+                    showNoticeDialog('Tautan Tidak Valid', 'URL lembar ujian tidak valid. Hubungi proktor.');
+                    return;
+                }
+
+                exam.url = safeUrl;
                 selectedExam = exam;
                 await activateExamSession();
             } finally {
@@ -1869,6 +1687,29 @@
                 setTimeout(() => { violationCooldown = false; }, 2800);
             }
         });
+
+        function openReloadConfirmDialog() {
+            if (!isExamActive || !selectedExam) return;
+            if (!reloadConfirmDialog || typeof reloadConfirmDialog.showModal !== 'function') {
+                reloadExamFrame();
+                return;
+            }
+            isModalPausingChecks = true;
+            if (!reloadConfirmDialog.open) {
+                reloadConfirmDialog.showModal();
+            }
+        }
+
+        if (reloadConfirmDialog) {
+            reloadConfirmDialog.addEventListener('close', () => {
+                const result = reloadConfirmDialog.returnValue;
+                reloadConfirmDialog.returnValue = '';
+                isModalPausingChecks = false;
+                if (result === 'confirm') {
+                    reloadExamFrame();
+                }
+            });
+        }
 
         function reloadExamFrame() {
             if (!selectedExam) return;
@@ -2373,6 +2214,25 @@
                 updateAllTimers();
                 showNoticeDialog('Kunci Dibuka', 'Status blokir telah dibuka, namun waktu ujian untuk mata pelajaran ini sudah selesai.');
                 return;
+            }
+
+            if (!targetExam.url) {
+                const access = await requestExamAccess(targetExam);
+                if (!access || access.status === 'error' || !access.allowed || !access.url) {
+                    blockedScreen.classList.add('hidden');
+                    startScreen.classList.remove('hidden');
+                    updateAllTimers();
+                    showNoticeDialog('Kunci Dibuka', (access && access.message) || 'Blokir berhasil dibuka. Silakan masuk ulang melalui beranda.');
+                    return;
+                }
+                const safeUrl = normalizeSafeExamUrl(access.url);
+                if (!safeUrl) {
+                    blockedScreen.classList.add('hidden');
+                    startScreen.classList.remove('hidden');
+                    updateAllTimers();
+                    return;
+                }
+                targetExam.url = safeUrl;
             }
 
             selectedExam = targetExam;
