@@ -201,6 +201,9 @@
                     <button type="button" onclick="setGradeFilter('XII')" id="tab-grade-XII" class="grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
                         Kelas XII
                     </button>
+                    <button type="button" onclick="setGradeFilter('SUSULAN')" id="tab-grade-SUSULAN" class="grade-tab px-3 py-1 rounded-lg text-xs font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
+                        Susulan
+                    </button>
                     <span id="cache-notice-badge" class="hidden ml-auto text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
                         Mode Cache Offline
                     </span>
@@ -377,6 +380,9 @@
             </p>
 
             <div class="flex flex-col gap-2">
+                <button type="button" id="recheck-unblock-btn" onclick="recheckRemoteUnblock()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow">
+                    🔄 Cek Status Buka Blokir (Jika Sudah Dibuka Panitia)
+                </button>
                 <button type="button" onclick="openProctorAuth('blocked')" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow">
                     <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
@@ -556,6 +562,23 @@
                     </div>
                 </div>
 
+                <!-- Pencarian Cepat Berdasarkan Nomor Ujian / ID Perangkat -->
+                <div class="relative flex items-center">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"></path>
+                    </svg>
+                    <input type="search"
+                           id="proctor-search-input"
+                           oninput="renderProctorDashboardLists()"
+                           placeholder="Cari Nomor Ujian (mis. XI-123) atau ID Perangkat (DEV-...)"
+                           class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800">
+                    <button type="button"
+                            id="proctor-search-clear"
+                            onclick="clearProctorSearch()"
+                            aria-label="Hapus pencarian"
+                            class="hidden absolute right-2.5 text-slate-400 hover:text-slate-700 text-sm font-bold px-1">&times;</button>
+                </div>
+
                 <!-- Daftar Perangkat Terblokir (Buka Blokir Jarak Jauh 1-Klik) -->
                 <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
                     <div class="flex items-center justify-between mb-2">
@@ -615,7 +638,7 @@
         const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzg840s9CYK3PgYJ9-FGzqyFfg6rY8alS6Hr8Gz53V9dGJqLK4Mpa_4b13HuMHsrEpIBA/exec';
 
         const MAX_VIOLATIONS = 3;
-        const PROCTOR_PIN_HASH = '91425e8c56ce2b0bb823e44eb7d5924fbf346a25a44a690d5258bef6080bdd03';
+        const PROCTOR_PIN_HASH = '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
         const HASH_SALT = '_cbt_sman1_salt';
         const PENDING_SYNC_KEY = 'cbt_pending_sync_queue';
 
@@ -864,7 +887,9 @@
                         violationLogs: Array.isArray(parsed.violationLogs) ? parsed.violationLogs : [],
                         isBlocked: Boolean(parsed.isBlocked) || (Number(parsed.violationCount) >= MAX_VIOLATIONS),
                         timestamp: parsed.timestamp || '',
-                        submittedAt: parsed.submittedAt || null
+                        submittedAt: parsed.submittedAt || null,
+                        makeupStartTime: Number(parsed.makeupStartTime) || 0,
+                        makeupEndTime: Number(parsed.makeupEndTime) || 0
                     };
                 }
             } catch (e) {}
@@ -961,7 +986,7 @@
             const payload = {
                 action: 'logViolation',
                 deviceId: DEVICE_ID,
-                examName: selectedExam.name,
+                examName: selectedExam.logName || selectedExam.name,
                 grade: selectedExam.grade || 'SEMUA',
                 count: count,
                 reason: reason,
@@ -977,7 +1002,7 @@
             const payload = {
                 action: 'logSubmit',
                 deviceId: DEVICE_ID,
-                examName: exam.name,
+                examName: exam.logName || exam.name,
                 grade: exam.grade || 'SEMUA',
                 studentInfo: getStudentIdentity()
             };
@@ -1017,7 +1042,9 @@
                     action: 'startExam',
                     deviceId: DEVICE_ID,
                     examName: exam.name,
-                    grade: exam.grade || 'SEMUA'
+                    grade: exam.grade || 'SEMUA',
+                    isMakeup: exam.isMakeup ? '1' : '0',
+                    studentInfo: getStudentIdentity()
                 }, 6000);
                 return data || { status: 'error', message: 'Respons server tidak valid.' };
             } catch (e) {
@@ -1116,7 +1143,7 @@
             examsContainer.replaceChildren(loadingBox);
 
             try {
-                const params = { action: 'getExams' };
+                const params = { action: 'getExams', deviceId: DEVICE_ID };
                 if (manualRefresh) params.refresh = '1';
                 const data = await callBackendApi(params, 8000);
 
@@ -1139,12 +1166,12 @@
         function initGradeFilter() {
             const urlParams = new URLSearchParams(window.location.search);
             const paramKelas = (urlParams.get('kelas') || urlParams.get('jenjang') || '').trim().toUpperCase();
-            if (['X', 'XI', 'XII'].includes(paramKelas)) {
+            if (['X', 'XI', 'XII', 'SUSULAN'].includes(paramKelas)) {
                 currentGradeFilter = paramKelas;
             } else {
                 try {
                     const saved = localStorage.getItem('cbt_selected_grade');
-                    if (['ALL', 'X', 'XI', 'XII'].includes(saved)) {
+                    if (['ALL', 'X', 'XI', 'XII', 'SUSULAN'].includes(saved)) {
                         currentGradeFilter = saved;
                     }
                 } catch (e) {}
@@ -1160,7 +1187,7 @@
         }
 
         function updateGradeTabsUI() {
-            ['ALL', 'X', 'XI', 'XII'].forEach(t => {
+            ['ALL', 'X', 'XI', 'XII', 'SUSULAN'].forEach(t => {
                 const el = document.getElementById(`tab-grade-${t}`);
                 if (!el) return;
                 el.className = (t === currentGradeFilter)
@@ -1174,14 +1201,26 @@
             examsList.forEach(exam => {
                 const card = document.getElementById(`exam-card-${exam.id}`);
                 if (!card) return;
-                const match = (currentGradeFilter === 'ALL') || (exam.grade === 'SEMUA') || (exam.grade === currentGradeFilter);
+                let match = false;
+                if (currentGradeFilter === 'SUSULAN') {
+                    match = Boolean(exam.isMakeup);
+                } else {
+                    match = !exam.isMakeup && (
+                        (currentGradeFilter === 'ALL') ||
+                        (exam.grade === 'SEMUA') ||
+                        (exam.grade === currentGradeFilter)
+                    );
+                }
                 card.classList.toggle('hidden', !match);
                 if (match) visibleCount++;
             });
 
             const emptyEl = document.getElementById('empty-grade-msg');
             if (emptyEl) {
-                emptyEl.classList.toggle('hidden', !(visibleCount === 0 && examsList.length > 0));
+                emptyEl.textContent = (currentGradeFilter === 'SUSULAN')
+                    ? '📭 Belum ada jadwal ujian susulan saat ini.'
+                    : '📭 Belum ada jadwal ujian untuk jenjang ini.';
+                emptyEl.classList.toggle('hidden', visibleCount > 0);
             }
         }
 
@@ -1208,6 +1247,15 @@
             }
         }
 
+        function formatWibClockLabel(ms) {
+            if (!ms || ms <= 0) return '-';
+            try {
+                return new Date(ms).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB';
+            } catch (e) {
+                return new Date(ms).toLocaleTimeString('id-ID') + ' WIB';
+            }
+        }
+
         function processExamsPayload(rawExams) {
             if (!Array.isArray(rawExams) || rawExams.length === 0) {
                 throw new Error('Jadwal ujian masih kosong.');
@@ -1216,20 +1264,45 @@
             examsList = [];
             rawExams.forEach((item, idx) => {
                 if (!item || !item.name) return;
+                const isMakeup = Boolean(item.isMakeup);
                 const grade = normalizeGrade(item.grade || 'SEMUA');
-                const id = (item.id !== undefined && item.id !== null) ? item.id : idx;
-                examsList.push({
+                const id = (item.id !== undefined && item.id !== null) ? String(item.id) : String(idx);
+                const cleanName = String(item.name).trim();
+                const logName = item.logName || (isMakeup && !/susulan/i.test(cleanName) ? `${cleanName} (Susulan)` : cleanName);
+                const storageKey = computeStableExamKey(isMakeup ? `SUSULAN|${grade}` : grade, cleanName);
+
+                const examObj = {
                     id,
-                    storageKey: computeStableExamKey(grade, item.name),
-                    legacyStorageKey: `cbt_exam_state_${id}`,
+                    storageKey,
+                    legacyStorageKey: isMakeup ? '' : `cbt_exam_state_${id}`,
+                    isMakeup,
+                    durationMinutes: Number(item.durationMinutes) || 0,
                     grade,
-                    name: String(item.name).trim(),
+                    name: cleanName,
+                    logName,
                     url: '',
                     startStr: String(item.startStr || ''),
                     endStr: String(item.endStr || ''),
                     startTime: Number(item.startTime) || 0,
                     endTime: Number(item.endTime) || 0
-                });
+                };
+
+                if (isMakeup) {
+                    const saved = readExamState(examObj);
+                    if (examObj.startTime > 0 && examObj.endTime > 0) {
+                        writeExamState(examObj, {
+                            makeupStartTime: examObj.startTime,
+                            makeupEndTime: examObj.endTime
+                        });
+                    } else if (saved.makeupStartTime > 0 && saved.makeupEndTime > 0) {
+                        examObj.startTime = saved.makeupStartTime;
+                        examObj.endTime = saved.makeupEndTime;
+                        examObj.startStr = formatWibClockLabel(examObj.startTime);
+                        examObj.endStr = formatWibClockLabel(examObj.endTime);
+                    }
+                }
+
+                examsList.push(examObj);
             });
 
             if (examsList.length === 0) {
@@ -1259,12 +1332,29 @@
                     const cachedList = Array.isArray(parsedCache) ? parsedCache : parsedCache.exams;
                     const cacheAgeMs = parsedCache.savedAt ? (getAccurateNow() - parsedCache.savedAt) : 0;
                     if (cachedList && cachedList.length > 0 && cacheAgeMs < (6 * 3600 * 1000)) {
-                        examsList = cachedList.map(e => ({
-                            ...e,
-                            url: '',
-                            storageKey: e.storageKey || computeStableExamKey(e.grade, e.name),
-                            legacyStorageKey: e.legacyStorageKey || `cbt_exam_state_${e.id}`
-                        }));
+                        examsList = cachedList.map(e => {
+                            const isMakeup = Boolean(e.isMakeup);
+                            const grade = normalizeGrade(e.grade || 'SEMUA');
+                            const storageKey = e.storageKey || computeStableExamKey(isMakeup ? `SUSULAN|${grade}` : grade, e.name);
+                            const obj = {
+                                ...e,
+                                url: '',
+                                isMakeup,
+                                logName: e.logName || (isMakeup && !/susulan/i.test(e.name) ? `${e.name} (Susulan)` : e.name),
+                                storageKey,
+                                legacyStorageKey: e.legacyStorageKey || (isMakeup ? '' : `cbt_exam_state_${e.id}`)
+                            };
+                            if (isMakeup) {
+                                const saved = readExamState(obj);
+                                if (saved.makeupStartTime > 0 && saved.makeupEndTime > 0) {
+                                    obj.startTime = saved.makeupStartTime;
+                                    obj.endTime = saved.makeupEndTime;
+                                    obj.startStr = formatWibClockLabel(obj.startTime);
+                                    obj.endStr = formatWibClockLabel(obj.endTime);
+                                }
+                            }
+                            return obj;
+                        });
                         const cacheBadge = document.getElementById('cache-notice-badge');
                         if (cacheBadge) cacheBadge.classList.remove('hidden');
                         renderExams();
@@ -1331,6 +1421,13 @@
                 headerRow.className = 'flex flex-wrap items-center gap-1.5 mb-1';
                 headerRow.appendChild(createGradeBadgeEl(exam.grade));
 
+                if (exam.isMakeup) {
+                    const makeupBadge = document.createElement('span');
+                    makeupBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300';
+                    makeupBadge.textContent = 'Susulan';
+                    headerRow.appendChild(makeupBadge);
+                }
+
                 const submittedBadge = document.createElement('span');
                 submittedBadge.id = `submitted-badge-${exam.id}`;
                 submittedBadge.className = 'hidden px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300';
@@ -1345,22 +1442,41 @@
                 const metaRow = document.createElement('div');
                 metaRow.className = 'text-xs text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-1';
 
-                const makeTimeItem = (dotColor, label, val) => {
+                const makeTimeItem = (dotColor, label, val, valId) => {
                     const wrap = document.createElement('span');
                     wrap.className = 'inline-flex items-center';
                     const dot = document.createElement('span');
                     dot.className = `w-1.5 h-1.5 rounded-full ${dotColor} mr-1.5`;
                     const strong = document.createElement('strong');
                     strong.className = 'text-slate-700 ml-1';
+                    if (valId) strong.id = valId;
                     strong.textContent = val || '-';
                     wrap.append(dot, document.createTextNode(label), strong);
                     return wrap;
                 };
 
-                metaRow.append(
-                    makeTimeItem('bg-emerald-500', 'Mulai:', exam.startStr),
-                    makeTimeItem('bg-red-500', 'Selesai:', exam.endStr)
-                );
+                if (exam.isMakeup) {
+                    const hasStarted = exam.startTime > 0 && exam.endTime > 0;
+                    metaRow.append(
+                        makeTimeItem(
+                            'bg-emerald-500',
+                            hasStarted ? 'Mulai:' : 'Durasi:',
+                            hasStarted ? exam.startStr : `${exam.durationMinutes} Menit`,
+                            `meta-start-${exam.id}`
+                        ),
+                        makeTimeItem(
+                            hasStarted ? 'bg-red-500' : 'bg-blue-500',
+                            hasStarted ? 'Selesai:' : 'Aturan:',
+                            hasStarted ? exam.endStr : 'Mulai saat klik Mulai',
+                            `meta-end-${exam.id}`
+                        )
+                    );
+                } else {
+                    metaRow.append(
+                        makeTimeItem('bg-emerald-500', 'Mulai:', exam.startStr),
+                        makeTimeItem('bg-red-500', 'Selesai:', exam.endStr)
+                    );
+                }
                 leftCol.append(headerRow, metaRow);
 
                 const rightCol = document.createElement('div');
@@ -1389,14 +1505,73 @@
             applyGradeFilter();
         }
 
-        function onExamButtonClick(examId) {
+        async function checkRemoteUnblockStatus(exam) {
+            if (!APPS_SCRIPT_URL || !exam) return false;
+            try {
+                await flushPendingSyncQueue();
+                const data = await callBackendApi({
+                    action: 'checkStatus',
+                    deviceId: DEVICE_ID,
+                    examName: exam.logName || exam.name
+                }, 4500);
+                if (data && data.status === 'success' && data.blocked === false && data.lastStatus === 'UNBLOCKED') {
+                    clearExamState(exam);
+                    violationCount = 0;
+                    violationLogs = [];
+                    updateAllTimers();
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        async function recheckRemoteUnblock() {
+            if (!selectedExam) {
+                backToHomeFromBlocked();
+                return;
+            }
+            const btn = document.getElementById('recheck-unblock-btn');
+            const prevText = btn ? btn.textContent : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ Memeriksa status di server...';
+            }
+            try {
+                const isUnblocked = await checkRemoteUnblockStatus(selectedExam);
+                if (isUnblocked) {
+                    blockedScreen.classList.add('hidden');
+                    startScreen.classList.remove('hidden');
+                    updateAllTimers();
+                    showNoticeDialog('Blokir Sudah Dibuka', `Akses ujian "${selectedExam.name}" telah dibuka oleh Proktor. Silakan tekan "Masuk Ujian".`);
+                } else {
+                    showNoticeDialog('Masih Terblokir', 'Perangkat ini masih berstatus terblokir di server. Silakan hubungi Pengawas atau Panitia.');
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = prevText || '🔄 Cek Status Buka Blokir (Jika Sudah Dibuka Panitia)';
+                }
+            }
+        }
+
+        async function onExamButtonClick(examId) {
             const exam = examsList.find(e => e.id === examId);
             if (!exam) return;
             const state = readExamState(exam);
             if (state.isBlocked) {
-                selectedExam = exam;
-                showBlockedScreen(exam.name, state.timestamp || 'Terekam di sistem');
-                return;
+                const btn = document.getElementById(`btn-exam-${exam.id}`);
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = '⏳ Cek Status...';
+                }
+                const isUnblocked = await checkRemoteUnblockStatus(exam);
+                if (!isUnblocked) {
+                    if (btn) btn.dataset.mode = '';
+                    updateAllTimers();
+                    selectedExam = exam;
+                    showBlockedScreen(exam.name, state.timestamp || 'Terekam di sistem');
+                    return;
+                }
             }
             startSelectedExam(examId);
         }
@@ -1454,7 +1629,10 @@
                         forceStopExam();
                     }
                 } else {
-                    const desiredLabel = state.submittedAt ? '🔄 Buka Ulang Form' : '🚀 Masuk Ujian';
+                    let desiredLabel = state.submittedAt ? '🔄 Buka Ulang Form' : '🚀 Masuk Ujian';
+                    if (exam.isMakeup && !state.submittedAt) {
+                        desiredLabel = (hasValidEnd && now < exam.endTime) ? '🚀 Lanjutkan Ujian' : '🚀 Mulai Ujian';
+                    }
                     if (btn.dataset.mode !== 'active' || btn.textContent !== desiredLabel) {
                         btn.dataset.mode = 'active';
                         btn.disabled = false;
@@ -1586,6 +1764,26 @@
                 }
 
                 exam.url = safeUrl;
+                if (exam.isMakeup && access.startTime && access.endTime) {
+                    exam.startTime = Number(access.startTime);
+                    exam.endTime = Number(access.endTime);
+                    exam.startStr = formatWibClockLabel(exam.startTime);
+                    exam.endStr = formatWibClockLabel(exam.endTime);
+                    writeExamState(exam, {
+                        makeupStartTime: exam.startTime,
+                        makeupEndTime: exam.endTime
+                    });
+                    const metaStartEl = document.getElementById(`meta-start-${exam.id}`);
+                    const metaEndEl = document.getElementById(`meta-end-${exam.id}`);
+                    if (metaStartEl && metaStartEl.previousSibling) {
+                        metaStartEl.previousSibling.textContent = 'Mulai:';
+                        metaStartEl.textContent = exam.startStr;
+                    }
+                    if (metaEndEl && metaEndEl.previousSibling) {
+                        metaEndEl.previousSibling.textContent = 'Selesai:';
+                        metaEndEl.textContent = exam.endStr;
+                    }
+                }
                 selectedExam = exam;
                 await activateExamSession();
             } finally {
@@ -2058,6 +2256,8 @@
         function openProctorAuth(context = 'home') {
             proctorContext = context;
             proctorPinInput.value = '';
+            const searchEl = document.getElementById('proctor-search-input');
+            if (searchEl) searchEl.value = '';
             proctorPinError.classList.add('hidden');
             proctorPinError.textContent = '';
 
@@ -2129,7 +2329,7 @@
 
             if (APPS_SCRIPT_URL) {
                 const srvRes = await syncUnblockToBackend(
-                    targetExam.name,
+                    targetExam.logName || targetExam.name,
                     targetExam.grade,
                     enteredPin,
                     resetAll ? 'reset' : 'chance',
@@ -2189,9 +2389,140 @@
             await activateExamSession();
         }
 
-        async function loadProctorDashboardData() {
+        let proctorDashboardCache = { blockedDevices: [], logs: [] };
+
+        function clearProctorSearch() {
+            const searchEl = document.getElementById('proctor-search-input');
+            if (searchEl) {
+                searchEl.value = '';
+                searchEl.focus();
+            }
+            renderProctorDashboardLists();
+        }
+
+        function filterProctorRecords(records, query) {
+            const q = String(query || '').trim().toLowerCase();
+            if (!q) return records;
+            return records.filter(item => {
+                const haystack = [
+                    item.studentInfo,
+                    item.deviceId,
+                    item.examName,
+                    item.status,
+                    item.reason
+                ].map(v => String(v || '').toLowerCase()).join(' ');
+                return haystack.includes(q);
+            });
+        }
+
+        function renderProctorDashboardLists() {
             const blockedListEl = document.getElementById('proctor-blocked-list');
             const logsListEl = document.getElementById('proctor-logs-list');
+            const searchEl = document.getElementById('proctor-search-input');
+            const clearBtn = document.getElementById('proctor-search-clear');
+            const query = searchEl ? searchEl.value.trim() : '';
+
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', query.length === 0);
+            }
+
+            const filteredBlocked = filterProctorRecords(proctorDashboardCache.blockedDevices || [], query);
+            if (filteredBlocked.length === 0) {
+                const emptyP = document.createElement('p');
+                emptyP.className = query
+                    ? 'text-slate-500 bg-white border border-slate-200 rounded-lg p-2 text-center'
+                    : 'text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-center font-semibold';
+                emptyP.textContent = query
+                    ? `Tidak ada perangkat terblokir yang cocok dengan "${query}".`
+                    : '✅ Tidak ada perangkat yang terblokir saat ini.';
+                blockedListEl.replaceChildren(emptyP);
+            } else {
+                const items = filteredBlocked.map(item => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-2 bg-white border border-red-200 rounded-lg p-2';
+
+                    const info = document.createElement('div');
+                    info.className = 'min-w-0';
+                    const title = document.createElement('div');
+                    title.className = 'font-bold text-slate-800 truncate';
+                    const hasStudentNo = item.studentInfo && item.studentInfo !== '-';
+                    title.textContent = hasStudentNo
+                        ? `No. ${item.studentInfo} • ${item.deviceId}`
+                        : item.deviceId;
+                    const sub = document.createElement('div');
+                    sub.className = 'text-[10px] text-slate-500 truncate';
+                    sub.textContent = `${item.examName} (${item.time})`;
+                    info.append(title, sub);
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-[11px] font-bold shrink-0';
+                    btn.textContent = 'Buka Blokir';
+                    btn.addEventListener('click', async () => {
+                        btn.disabled = true;
+                        btn.textContent = '...';
+                        const res = await syncUnblockToBackend(item.examName, item.grade, activeProctorPin, 'reset', item.deviceId);
+                        if (res.ok) {
+                            if (item.deviceId === DEVICE_ID) {
+                                examsList.forEach(ex => { if ((ex.logName || ex.name) === item.examName) clearExamState(ex); });
+                                updateAllTimers();
+                            }
+                            loadProctorDashboardData();
+                        } else {
+                            btn.disabled = false;
+                            btn.textContent = 'Gagal';
+                        }
+                    });
+
+                    row.append(info, btn);
+                    return row;
+                });
+                blockedListEl.replaceChildren(...items);
+            }
+
+            const filteredLogs = filterProctorRecords(proctorDashboardCache.logs || [], query);
+            if (filteredLogs.length === 0) {
+                const emptyLog = document.createElement('p');
+                emptyLog.className = 'text-slate-400 text-center py-2';
+                emptyLog.textContent = query
+                    ? `Tidak ada log aktivitas untuk "${query}".`
+                    : 'Belum ada log aktivitas.';
+                logsListEl.replaceChildren(emptyLog);
+            } else {
+                const logNodes = filteredLogs.slice(0, query ? 60 : 30).map(l => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-start justify-between gap-2 py-1 border-b border-slate-100 last:border-0';
+
+                    const left = document.createElement('div');
+                    left.className = 'min-w-0';
+                    const top = document.createElement('div');
+                    top.className = 'font-semibold text-slate-700 truncate';
+                    top.textContent = `${l.deviceId}${l.studentInfo && l.studentInfo !== '-' ? ' (No. ' + l.studentInfo + ')' : ''} — ${l.examName}`;
+                    const desc = document.createElement('div');
+                    desc.className = 'text-slate-500 truncate';
+                    desc.textContent = `${l.time} • ${l.reason}`;
+                    left.append(top, desc);
+
+                    const badge = document.createElement('span');
+                    const st = String(l.status || '').toUpperCase();
+                    badge.className = st === 'BLOCKED'
+                        ? 'px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold shrink-0'
+                        : st === 'SUBMITTED'
+                            ? 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold shrink-0'
+                            : st === 'UNBLOCKED'
+                                ? 'px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold shrink-0'
+                                : 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-bold shrink-0';
+                    badge.textContent = st;
+
+                    row.append(left, badge);
+                    return row;
+                });
+                logsListEl.replaceChildren(...logNodes);
+            }
+        }
+
+        async function loadProctorDashboardData() {
+            const blockedListEl = document.getElementById('proctor-blocked-list');
 
             if (!APPS_SCRIPT_URL) {
                 blockedListEl.textContent = 'URL Apps Script belum dikonfigurasi.';
@@ -2207,13 +2538,13 @@
                 const data = await callBackendApi({
                     action: 'getProctorLogs',
                     pin: activeProctorPin,
-                    limit: 60
+                    limit: 200
                 }, 7000);
 
                 if (!data || data.status === 'error') {
                     const errP = document.createElement('p');
                     errP.className = 'text-red-600 text-center py-2 font-semibold';
-                    errP.textContent = (data && data.message) || 'Gagal memuat log server. Pastikan Apps Script sudah diperbarui ke v4.0.';
+                    errP.textContent = (data && data.message) || 'Gagal memuat log server. Pastikan Apps Script sudah diperbarui ke v4.1.';
                     blockedListEl.replaceChildren(errP);
                     return;
                 }
@@ -2224,90 +2555,11 @@
                 document.getElementById('stat-submitted').textContent = String(s.submitted ?? 0);
                 document.getElementById('stat-unblocked').textContent = String(s.unblocked ?? 0);
 
-                const blockedDevices = Array.isArray(data.blockedDevices) ? data.blockedDevices : [];
-                if (blockedDevices.length === 0) {
-                    const emptyP = document.createElement('p');
-                    emptyP.className = 'text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-center font-semibold';
-                    emptyP.textContent = '✅ Tidak ada perangkat yang terblokir saat ini.';
-                    blockedListEl.replaceChildren(emptyP);
-                } else {
-                    const items = blockedDevices.map(item => {
-                        const row = document.createElement('div');
-                        row.className = 'flex items-center justify-between gap-2 bg-white border border-red-200 rounded-lg p-2';
-
-                        const info = document.createElement('div');
-                        info.className = 'min-w-0';
-                        const title = document.createElement('div');
-                        title.className = 'font-bold text-slate-800 truncate';
-                        title.textContent = `${item.studentInfo && item.studentInfo !== '-' ? item.studentInfo + ' • ' : ''}${item.deviceId}`;
-                        const sub = document.createElement('div');
-                        sub.className = 'text-[10px] text-slate-500 truncate';
-                        sub.textContent = `${item.examName} (${item.time})`;
-                        info.append(title, sub);
-
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-[11px] font-bold shrink-0';
-                        btn.textContent = 'Buka Blokir';
-                        btn.addEventListener('click', async () => {
-                            btn.disabled = true;
-                            btn.textContent = '...';
-                            const res = await syncUnblockToBackend(item.examName, item.grade, activeProctorPin, 'reset', item.deviceId);
-                            if (res.ok) {
-                                if (item.deviceId === DEVICE_ID) {
-                                    examsList.forEach(ex => { if (ex.name === item.examName) clearExamState(ex); });
-                                    updateAllTimers();
-                                }
-                                loadProctorDashboardData();
-                            } else {
-                                btn.disabled = false;
-                                btn.textContent = 'Gagal';
-                            }
-                        });
-
-                        row.append(info, btn);
-                        return row;
-                    });
-                    blockedListEl.replaceChildren(...items);
-                }
-
-                const logs = Array.isArray(data.logs) ? data.logs : [];
-                if (logs.length === 0) {
-                    const emptyLog = document.createElement('p');
-                    emptyLog.className = 'text-slate-400 text-center py-2';
-                    emptyLog.textContent = 'Belum ada log aktivitas.';
-                    logsListEl.replaceChildren(emptyLog);
-                } else {
-                    const logNodes = logs.slice(0, 30).map(l => {
-                        const row = document.createElement('div');
-                        row.className = 'flex items-start justify-between gap-2 py-1 border-b border-slate-100 last:border-0';
-
-                        const left = document.createElement('div');
-                        left.className = 'min-w-0';
-                        const top = document.createElement('div');
-                        top.className = 'font-semibold text-slate-700 truncate';
-                        top.textContent = `${l.deviceId}${l.studentInfo && l.studentInfo !== '-' ? ' (' + l.studentInfo + ')' : ''} — ${l.examName}`;
-                        const desc = document.createElement('div');
-                        desc.className = 'text-slate-500 truncate';
-                        desc.textContent = `${l.time} • ${l.reason}`;
-                        left.append(top, desc);
-
-                        const badge = document.createElement('span');
-                        const st = String(l.status || '').toUpperCase();
-                        badge.className = st === 'BLOCKED'
-                            ? 'px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold shrink-0'
-                            : st === 'SUBMITTED'
-                                ? 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold shrink-0'
-                                : st === 'UNBLOCKED'
-                                    ? 'px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold shrink-0'
-                                    : 'px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 font-bold shrink-0';
-                        badge.textContent = st;
-
-                        row.append(left, badge);
-                        return row;
-                    });
-                    logsListEl.replaceChildren(...logNodes);
-                }
+                proctorDashboardCache = {
+                    blockedDevices: Array.isArray(data.blockedDevices) ? data.blockedDevices : [],
+                    logs: Array.isArray(data.logs) ? data.logs : []
+                };
+                renderProctorDashboardLists();
             } catch (e) {
                 const errP = document.createElement('p');
                 errP.className = 'text-red-600 text-center py-2';
@@ -2323,7 +2575,7 @@
             updateAllTimers();
             if (APPS_SCRIPT_URL && examsList.length > 0) {
                 for (const ex of examsList) {
-                    await syncUnblockToBackend(ex.name, ex.grade, activeProctorPin, 'reset', DEVICE_ID);
+                    await syncUnblockToBackend(ex.logName || ex.name, ex.grade, activeProctorPin, 'reset', DEVICE_ID);
                 }
             }
             closeProctorDialog();
